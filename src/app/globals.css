@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --background: #101218;
+  --surface: #191d26;
+  --panel: #252a36;
+  --border: #343844;
+  --accent: #a78bfa;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent-bright: #c4b0ff;
+  --accent-surface: #211b35;
+  --accent-border: #49366a;
+  --border-soft: #292d39;
+  --editor: #12151c;
+  --chrome: #151821;
+  --syntax-comment: #8995ab;
+  --syntax-keyword: #c7a5fb;
+  --syntax-function: #91b9ff;
+  --syntax-string: #9ddc9d;
+  --syntax-number: #f2b789;
+  --radius: 8px;
+  --font-ui: 'Geist Variable', system-ui, sans-serif;
+  --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
+}
+
+@theme inline {
+  --color-sessio-accent: var(--accent);
+  --color-sessio-muted: var(--muted);
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+}
+
+html { min-width: 0; background: var(--background); }
+body { margin: 0; color: var(--text); font-family: var(--font-ui); }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+button, a { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+::selection { background: var(--accent-border); color: var(--text); }
+
+.brand { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+.brand-mark { width: 36px; height: 36px; flex: none; }
+.brand-word { font-size: 1.05rem; font-weight: 700; letter-spacing: -.035em; }
+.brand-word span { color: var(--muted); font-weight: 500; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.button:hover { background: var(--border); }
+.button-primary { background: var(--accent); border-color: var(--accent); color: var(--background); }
+.button-primary:hover { background: var(--accent-bright); border-color: var(--accent-bright); }
+.button-danger { background: #3d252d; border-color: #77414d; color: #ffc0c0; }
+.button-danger:hover { background: #552d37; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
