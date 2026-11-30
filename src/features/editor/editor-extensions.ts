@@ -5,7 +5,7 @@ import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { EditorState, Prec } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
-import { fileLanguage } from './file-language';
+import type { FileType } from './file-types';
 
 const theme = EditorView.theme({
   '&': { height: '100%', color: 'var(--text)', backgroundColor: 'var(--editor)' },
@@ -38,27 +38,30 @@ const highlight = HighlightStyle.define([
   { tag: tags.invalid, color: 'var(--error)' },
 ]);
 
-export function editorExtensions(path: string) {
-  const language = fileLanguage(path);
+export const editorExtensions = [
+  theme, syntaxHighlighting(highlight), lineNumbers(), drawSelection(),
+  highlightActiveLine(), highlightActiveLineGutter(), highlightSelectionMatches(),
+  history(), bracketMatching(), closeBrackets(), indentOnInput(),
+  EditorState.allowMultipleSelections.of(true),
+  autocompletion({ maxRenderedOptions: 12 }),
+  keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+];
+
+export function documentExtensions(path: string, type: FileType) {
   const brackets = ['(', '[', '{', "'", '"', '`'];
   // Keep angle brackets available as comparison operators outside markup.
-  if (language === 'html') brackets.push('<');
-  const needsWordCompletion = language === 'json' || language === 'markdown' || language === 'text';
+  if (type.id === 'html' || type.id === 'xml') brackets.push('<');
 
   return [
-    theme, syntaxHighlighting(highlight), lineNumbers(), drawSelection(),
-    highlightActiveLine(), highlightActiveLineGutter(), highlightSelectionMatches(),
-    history(), bracketMatching(), closeBrackets(), indentOnInput(),
-    indentUnit.of('  '), EditorState.tabSize.of(2), EditorState.allowMultipleSelections.of(true),
-    autocompletion({ maxRenderedOptions: 12 }),
-    Prec.high(EditorState.languageData.of(() => [{ closeBrackets: { brackets } }])),
-    needsWordCompletion ? EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }]) : [],
+    indentUnit.of(' '.repeat(type.indent)), EditorState.tabSize.of(type.indent),
+    Prec.high(EditorState.languageData.of(() => [{ closeBrackets: { brackets }, ...(type.comments ? { commentTokens: type.comments } : {}) }])),
+    type.autocomplete === 'words' ? EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }]) : [],
     EditorView.contentAttributes.of({
       'aria-label': `Code editor: ${path}`,
+      'data-file-type': type.id,
       autocapitalize: 'off',
       autocorrect: 'off',
       spellcheck: 'false',
     }),
-    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
   ];
 }

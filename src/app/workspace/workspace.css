@@ -34,7 +34,6 @@
 .action-divider { background: var(--border); width: 1px; height: 24px; margin-inline: 4px; }
 .run-button { min-height: 32px; background: var(--accent-surface); color: var(--accent-bright); border-color: var(--accent-border); padding-inline: 10px; }
 .run-button:hover { background: var(--accent-border); }
-.run-button svg { fill: currentColor; }
 .session-timer { display: flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); white-space: nowrap; font-size: .75rem; }
 .session-timer:hover { background: var(--panel); color: var(--text); }
 .session-warning, .session-warning .timer-value { color: var(--warning); }
@@ -68,10 +67,6 @@
 .tree-chevron { color: var(--muted); }
 .folder-icon { color: var(--accent-bright); }
 .file-icon { color: var(--muted); }
-.file-icon-javascript, .file-icon-json { color: var(--warning); }
-.file-icon-typescript, .file-icon-markdown { color: var(--syntax-function); }
-.file-icon-html { color: var(--syntax-number); }
-.file-icon-css { color: var(--accent-bright); }
 .dirty-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--warning); }
 .tree-row .dirty-dot { margin-left: auto; }
 .search-field { display: flex; align-items: center; margin: 12px 10px 6px; gap: 7px; padding: 0 9px; background: var(--background); color: var(--muted); border: 1px solid var(--border); border-radius: 7px; }
@@ -137,6 +132,8 @@
   max-height: calc(100% - 26px);
   padding: 18px;
   overflow: auto;
+  white-space: normal;
+  font-family: var(--font-ui);
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);

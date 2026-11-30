@@ -7,11 +7,19 @@
 - Configurable demo session deadlines, expiry warnings, and JSON export.
 - Honest placeholders for execution, GitHub, MCP, and AI.
 
-## Next · Remote workspaces
+## Phase 02 · Intelligent editor and execution engine
+
+- File type registry, language icons, extra syntax modes, local snippets, and contextual touch controls.
+- Folder-aware file management, import, individual downloads, JSON, and ZIP exports.
+- Isolated HTML, CSS, and Markdown previews, local JSON validation, and structured output.
+- Optional, development-only Vercel Sandbox adapter for JavaScript, Python, and erasable TypeScript.
+
+## Phase 03 · Remote workspace and execution controls
 
 - Define server-authoritative session and filesystem contracts.
 - Add authenticated access, workspace ownership, and lifecycle enforcement.
-- Evaluate an isolated execution provider and define resource, network, and cleanup policies.
+- Validate the adapter in a private Vercel project and establish usage budgets, authorization, rate limits, and quotas.
+- Design multi-file execution and evaluate isolated build toolchains for compiled languages.
 - Validate mobile keyboard behavior on real iOS and Android devices and track production performance budgets.
 
 ## Later

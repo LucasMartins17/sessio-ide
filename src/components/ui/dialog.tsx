@@ -13,6 +13,7 @@ export function Dialog({ title, children, onClose, critical = false }: {
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
+    element?.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
     return () => element?.close();
   }, []);
 

@@ -4,18 +4,19 @@
 
 Sessio IDE is an open-source, mobile-first cloud IDE under development. Its goal is to make modern development accessible from phones, tablets, older devices, and shared computers through temporary workspaces. The project is designed for future GitHub integration, remote execution, MCP support, and provider-agnostic multi-agent AI.
 
-## Phase 01 · Local demo
+## Phase 02 · Editor and execution engine
 
 - Open a browser-local workspace with five editable example files.
-- Create files, browse folders, search file contents, and switch between editor tabs.
-- Edit JavaScript, TypeScript, JSON, HTML, CSS, and Markdown with CodeMirror 6. Syntax highlighting, local completion, bracket pairing, indentation, and undo/redo are available.
-- On touch screens, use the native keyboard with a programming toolbar for symbols, cursor movement, indentation, and history.
-- Start with a 30-minute session. Change the duration in Session Settings, check the remaining time, and export a JSON snapshot before ending the session.
-- Preview the planned Terminal, GitHub, MCP, and AI integrations. The Run button explains the remote runtime requirement in the Output panel.
+- Create folders and files, rename, move, duplicate, delete, import UTF-8 files, and export individual files or the whole workspace as JSON or ZIP.
+- Edit recognized languages with CodeMirror 6, local completion, snippets, bracket pairing, contextual indentation, commenting, and find and replace. A file's type and icon follow its name. The status bar lets you override the editing language.
+- Preview HTML, CSS, and Markdown in an isolated frame. Validate JSON and read the result in Output.
+- On touch screens, use the native keyboard with a language-aware toolbar for symbols, cursor movement, indentation, and history. Expand the toolbar for more symbols.
+- Start with a 30-minute session. Change the duration in Session Settings, check the remaining time, and export before ending the session.
+- An optional private development adapter supports single-file JavaScript, Python, and erasable TypeScript through Vercel Sandbox. Remote execution is disabled by default and on deployments. Terminal, GitHub, MCP, and AI remain planned.
 
-Workspace files and edit history live in browser memory. Reloading starts a fresh demo. A session approaching expiry displays a warning. Expiration pauses editing and offers an export before the workspace is closed. A JSON export contains the workspace's relative paths and file contents. Keep exported copies somewhere appropriate on shared devices.
+Workspace files and edit history live in browser memory. Reloading starts a fresh demo. At expiry the editor and output are cleared. When unexported changes exist, a snapshot stays in memory until the user exports or discards it. Exported files remain on the device.
 
-When editing with a physical keyboard, press **Escape**, then **Tab** to move focus out of the editor.
+Use **Ctrl/Command+Shift+Enter** for the current Run action. Press **Shift+F10** on a file or folder to open its actions. In the editor, press **Escape**, then **Tab** to move focus out.
 
 ## Stack
 
@@ -23,7 +24,7 @@ Next.js App Router, React, TypeScript in strict mode, Tailwind CSS, CodeMirror 6
 
 ## Develop locally
 
-Use Node.js 22 or newer and npm.
+Use Node.js 22.19 or newer and npm.
 
 ```sh
 npm ci
@@ -43,11 +44,11 @@ Open [localhost:3000](http://localhost:3000) and choose **Open Workspace**.
 
 Before running browser tests, build the app and run `npx playwright install chromium`. To use an installed Chrome or Edge, set `PLAYWRIGHT_CHANNEL` to `chrome` or `msedge` instead. The Playwright configuration starts the production server automatically on port 3100.
 
-The project uses the standard Next.js build and requires zero environment variables or external services for Vercel deployment. Mobile Lighthouse Performance above 90 on the home route is an optimization target.
+The project uses the standard Next.js build and requires zero environment variables or external services for Vercel deployment. Mobile Lighthouse Performance above 90 on the home route is an optimization target. See [file types](docs/FILE-TYPES.md) for the language matrix and the [execution engine](docs/EXECUTION-ENGINE.md) for opt-in setup, limits, and the status of live validation.
 
 ## Roadmap
 
-Planned work includes remote filesystems, isolated code execution, server-managed sessions, GitHub authentication and repository workflows, MCP discovery, and AI adapters for GPT, Claude, and Gemini. See the [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [contributing guide](CONTRIBUTING.md), and [security policy](SECURITY.md).
+Planned work includes remote filesystems, server-managed sessions, authorized execution with quotas, GitHub repository workflows, MCP discovery, and AI adapters for GPT, Claude, and Gemini. See the [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [contributing guide](CONTRIBUTING.md), and [security policy](SECURITY.md).
 
 ## License
 

@@ -2,7 +2,8 @@ import { ChevronDown, CircleAlert, Clock3, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
 import { useWorkspace, useWorkspaceStore } from '@/stores/workspace-context';
-import { downloadWorkspace } from '@/lib/workspace-files';
+import { downloadWorkspace, downloadWorkspaceZip } from '@/lib/workspace-files';
+import { hasUnexported, sessionIsActive } from '@/stores/workspace-store';
 import { countdownLabel, remainingSeconds, sessionDurations, type SessionMinutes } from './session-clock';
 
 export function SessionTimer({ onSettings }: { onSettings: () => void }) {
@@ -78,20 +79,41 @@ export function SessionSettings({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ExportButton({ onExport, className = 'button' }: { onExport?: () => void; className?: string }) {
+export function ExportButton({ onExport, format = 'json' }: { onExport?: () => void; format?: 'json' | 'zip' }) {
   const store = useWorkspaceStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
   return (
-    <button type="button" className={className} onClick={() => {
-      const { files, markExported } = store.getState();
-      downloadWorkspace(files);
-      markExported();
-      onExport?.();
-    }}><Download size={16} /> Export workspace</button>
+    <>
+      <button type="button" className="button" disabled={busy} onClick={async () => {
+        const { files, folders, expiredExport, expiresAt, markExported } = store.getState();
+        const snapshot = expiredExport ?? { files, folders };
+        const isCurrent = () => {
+          const state = store.getState();
+          return expiredExport ? state.expiredExport === snapshot : state.expiresAt === expiresAt && sessionIsActive(expiresAt);
+        };
+        setBusy(true);
+        setError(false);
+        try {
+          if (!isCurrent()) return;
+          if (format === 'zip') {
+            if (!await downloadWorkspaceZip(snapshot, isCurrent)) return;
+          } else downloadWorkspace(snapshot);
+          markExported(snapshot);
+          onExport?.();
+        } catch {
+          setError(true);
+        } finally {
+          setBusy(false);
+        }
+      }}><Download size={16} /> {format === 'zip' ? 'Export ZIP' : 'Export workspace'}</button>
+      {error && <p className="form-error" role="alert">Unable to export the workspace.</p>}
+    </>
   );
 }
 
 export function EndSession({ expired, onEnd, onClose }: { expired: boolean; onEnd: () => void; onClose: () => void }) {
-  const dirty = useWorkspace((state) => state.dirty.size > 0);
+  const dirty = useWorkspace(hasUnexported);
   const [exported, setExported] = useState(false);
   return (
     <Dialog title={expired ? 'Session expired' : 'End local session?'} onClose={expired ? undefined : onClose} critical={expired || dirty}>
@@ -99,7 +121,10 @@ export function EndSession({ expired, onEnd, onClose }: { expired: boolean; onEn
         {expired ? 'The countdown has ended and editing is paused. ' : ''}
         {dirty ? 'You have changes that have not been exported. Export a copy before discarding the workspace.' : 'Closing the session clears the workspace from browser memory.'}
       </p>
-      {dirty && <ExportButton onExport={() => setExported(true)} />}
+      {dirty && <div className="flex flex-wrap gap-2">
+        <ExportButton onExport={() => setExported(true)} />
+        <ExportButton format="zip" onExport={() => setExported(true)} />
+      </div>}
       {exported && <p className="dialog-feedback" role="status">Workspace download requested.</p>}
       <div className="dialog-actions">
         {!expired && <button className="button" type="button" onClick={onClose}>Keep editing</button>}

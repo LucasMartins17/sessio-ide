@@ -1,10 +1,19 @@
-import { insertBracket } from '@codemirror/autocomplete';
 import { cursorCharLeft, cursorCharRight, cursorLineDown, cursorLineUp, indentLess, indentMore, insertTab, redo, undo } from '@codemirror/commands';
-import type { EditorView } from '@codemirror/view';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, IndentDecrease, IndentIncrease, Redo2, Undo2 } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { EditorView } from '@codemirror/view';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronUp, IndentDecrease, IndentIncrease, Redo2, Undo2 } from 'lucide-react';
+import { useState, type MouseEvent } from 'react';
+import type { FileTypeId } from './file-types';
 
 const symbols = ['{', '}', '(', ')', '[', ']', ';', ':', '=', '<', '>', '/', '\\', '"', "'"];
+const additionalSymbols = ['_', '.', ',', '-', '+', '*', '?', '!', '@', '#', '$', '%', '&', '|', '`', '~', '^'];
+const bracesFirst = ['{', '}', '(', ')', '[', ']', ';', '=', '"', "'"];
+const markupFirst = ['<', '>', '/', '=', '"', "'", '-', '!', ':'];
+const priorities: Partial<Record<FileTypeId, string[]>> = {
+  python: [':', '(', ')', '[', ']', '=', '_', '"', "'", '#'],
+  javascript: bracesFirst, typescript: bracesFirst, java: bracesFirst,
+  c: bracesFirst, cpp: bracesFirst, csharp: bracesFirst,
+  html: markupFirst, xml: markupFirst, vue: markupFirst, svelte: markupFirst,
+};
 
 const actions = [
   { label: 'Tab', run: insertTab },
@@ -19,17 +28,20 @@ const actions = [
 ];
 
 function typeSymbol(view: EditorView, symbol: string) {
-  view.dispatch(insertBracket(view.state, symbol) ?? view.state.update(view.state.replaceSelection(symbol), {
-    userEvent: 'input.type',
-    scrollIntoView: true,
-  }));
+  const { state } = view;
+  const { from, to } = state.selection.main;
+  const insert = () => state.update(state.replaceSelection(symbol), { userEvent: 'input.type', scrollIntoView: true });
+  if (!state.facet(EditorView.inputHandler).some((handler) => handler(view, from, to, symbol, insert))) view.dispatch(insert());
 }
 
 function preserveEditorFocus(event: MouseEvent<HTMLButtonElement>) {
   event.preventDefault();
 }
 
-export function MobileToolbar({ getEditor }: { getEditor: () => EditorView | null }) {
+export function MobileToolbar({ getEditor, language }: { getEditor: () => EditorView | null; language: FileTypeId }) {
+  const [expanded, setExpanded] = useState(false);
+  const ordered = [...new Set([...(priorities[language] ?? []), ...symbols, ...additionalSymbols])];
+
   function apply(run: (view: EditorView) => void) {
     const view = getEditor();
     if (!view) return;
@@ -55,13 +67,24 @@ export function MobileToolbar({ getEditor }: { getEditor: () => EditorView | nul
           </button>
         ))}
       </div>
-      <div className="mobile-tools-row mobile-tools-symbols">
-        {symbols.map((symbol) => (
+      <div className="mobile-symbols">
+        <button type="button" className="mobile-symbol-toggle" aria-label="Additional symbols" aria-expanded={expanded}
+          onMouseDown={preserveEditorFocus} onClick={() => setExpanded(!expanded)}>
+          {expanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+        </button>
+        <div className="mobile-tools-row mobile-tools-symbols">
+        {ordered.slice(0, 15).map((symbol) => (
           <button key={symbol} type="button" aria-label={`Insert ${symbol}`} onMouseDown={preserveEditorFocus} onClick={() => apply((view) => typeSymbol(view, symbol))}>
             {symbol}
           </button>
         ))}
+        </div>
       </div>
+      {expanded && <div className="mobile-tools-row mobile-tools-symbols" role="group" aria-label="Additional programming symbols">
+        {ordered.slice(15).map((symbol) => (
+          <button key={symbol} type="button" aria-label={`Insert ${symbol}`} onMouseDown={preserveEditorFocus} onClick={() => apply((view) => typeSymbol(view, symbol))}>{symbol}</button>
+        ))}
+      </div>}
     </div>
   );
 }

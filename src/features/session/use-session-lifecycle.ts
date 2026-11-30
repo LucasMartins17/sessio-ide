@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useWorkspace, useWorkspaceStore } from '@/stores/workspace-context';
+import { hasUnexported } from '@/stores/workspace-store';
 import { defaultSessionMinutes } from './session-clock';
 
 function warnBeforeLeaving(event: BeforeUnloadEvent) {
@@ -17,8 +18,8 @@ export function useSessionLifecycle() {
     if (state.expiresAt === null) state.startSession(defaultSessionMinutes);
 
     const unsubscribe = store.subscribe((next, previous) => {
-      if (next.dirty.size > 0 && previous.dirty.size === 0) window.addEventListener('beforeunload', warnBeforeLeaving);
-      if (next.dirty.size === 0 && previous.dirty.size > 0) window.removeEventListener('beforeunload', warnBeforeLeaving);
+      if (hasUnexported(next) && !hasUnexported(previous)) window.addEventListener('beforeunload', warnBeforeLeaving);
+      if (!hasUnexported(next) && hasUnexported(previous)) window.removeEventListener('beforeunload', warnBeforeLeaving);
     });
     const onPageHide = () => store.getState().clearSession();
     const onPageShow = (event: PageTransitionEvent) => {
@@ -42,7 +43,10 @@ export function useSessionLifecycle() {
     function schedule() {
       window.clearTimeout(timer);
       const remaining = expiresAt - Date.now();
-      if (remaining <= 0) setExpiredDeadline(expiresAt);
+      if (remaining <= 0) {
+        store.getState().expireSession(expiresAt);
+        setExpiredDeadline(expiresAt);
+      }
       else timer = window.setTimeout(schedule, remaining);
     }
     timer = window.setTimeout(schedule, Math.max(0, expiresAt - Date.now()));
@@ -53,7 +57,7 @@ export function useSessionLifecycle() {
       document.removeEventListener('visibilitychange', schedule);
       window.removeEventListener('focus', schedule);
     };
-  }, [deadline]);
+  }, [deadline, store]);
 
   return deadline !== null && expiredDeadline === deadline;
 }
