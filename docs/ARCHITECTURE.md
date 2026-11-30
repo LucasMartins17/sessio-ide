@@ -16,13 +16,13 @@ Desktop separators resize the two sidebars and bottom panel with pointer or keyb
 
 Preview loads its parser only when the view opens and debounces file changes. It converts HTML or rendered Markdown into allowlisted markup, resolves relative workspace CSS links, and passes the result to a sandboxed iframe. CSS can be previewed against a nearby HTML file or sample content. JSON validation runs locally and sends its result to Output.
 
-The execution engine resolves a file to a runtime plan, then delegates to an implementation of `ExecutionProvider`. The API gate and payload validation sit before the provider. The optional server-side Vercel adapter uses the selected Managed Image, a fixed entry path, a detached command and bounded streams, and cleanup after the run. The client displays actual provider results or an availability notice. See [execution engine](EXECUTION-ENGINE.md).
+The execution engine resolves a file to a runtime plan, then delegates to an implementation of `ExecutionProvider`. The API gate and payload validation sit before the server-only SDK. The loopback handler reserves a cancellable slot before reading the source and releases it after provider cleanup. A Run request can choose a newline-delimited JSON stream for real provisioning, running, and cleanup phases and a terminal result. The SDK uses an explicit server-side OIDC context, a selected managed image, a fixed entry path, and bounded output from detached commands. See [Execution Engine](EXECUTION-ENGINE.md).
 
 ## Session lifecycle
 
 Starting a workspace sets its absolute deadline. The demo defaults to 30 minutes. Applying a duration replaces the deadline and keeps the files. A quick extension adds up to 15 minutes, bounded to eight hours remaining. The lifecycle checks wall-clock time in its scheduled callback and after visibility and focus changes. Code changes and Run also check the deadline at their entry points.
 
-Expiry clears the live tree, editor cache, output, and operator authorization. The recovery deadline is always two minutes after expiry. An exportable snapshot survives only within that window. Ending or expiring the session cancels its outstanding request and asks the server to stop a known sandbox execution. Discard and recovery timeout clear application state before returning home. Refresh and document navigation can trigger a browser warning about unexported changes. Returning through the browser's back-forward cache starts a fresh workspace.
+Expiry clears the live tree, editor cache, output, and operator authorization. The recovery deadline is always two minutes after expiry. An exportable snapshot survives only within that window. Closing or expiring a session clears its execution state and sends a keepalive Stop request. Manual closure waits briefly for acknowledgement before navigation. Transport cancellation and the provider deadline serve as fallbacks. Refresh and document navigation can trigger a browser warning about unexported changes. Returning through the browser's back-forward cache starts a fresh workspace.
 
 ## Future boundaries
 

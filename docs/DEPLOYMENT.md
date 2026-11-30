@@ -11,6 +11,8 @@ Sessio IDE v0.1.0-alpha uses the standard Next.js App Router build. The public v
 5. Verify the favicon and the public URL in the share metadata. The build uses Vercel's system production hostname when supplied by the platform. Check links to GitHub, documentation, and the MIT license.
 6. Publish the reviewed revision through the project’s normal Git release process. If a regression is found, promote a known-good deployment using the Vercel dashboard.
 
+Private Run is a separate local workflow. A project may have OIDC Federation in Team mode while its public Sessio deployment still rejects execution. Link and pull credentials only on an authorized private machine. The live smoke command stays outside CI. [Sandbox Integration](SANDBOX-INTEGRATION.md)
+
 ## Performance budget
 
 Target mobile Lighthouse Performance above 95 and LCP below 2.5 seconds on the landing page. Target initial workspace JavaScript below 220 KiB gzip. Keep preview, download, and language modules lazy and load assets locally.
@@ -34,3 +36,7 @@ The November 30, 2026 local production measurements used Windows, Node.js 25.5.0
 | Initial JavaScript gzip, landing | 173.68 KiB | 177.79 KiB |
 | Initial JavaScript gzip, demo workspace | 191.82 KiB | 206.15 KiB |
 | Initial JavaScript gzip, workspace setup | — | 210.46 KiB |
+
+### Phase 03.1 measurements
+
+Three local Lighthouse runs used the same Chrome and simulated mobile settings. Landing performance remained 99/100 at the median, with LCP at 1,515 ms compared with 1,514 ms in Phase 03. Initial JavaScript gzip measured 177.79 KiB on the landing page, 206.83 KiB in the demo workspace, and 211.13 KiB in workspace setup. The browser keeps loading editor and language modules on demand. The Sandbox SDK stays on the server.

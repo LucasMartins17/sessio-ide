@@ -51,6 +51,7 @@ Build the app and install Chromium with `npx playwright install chromium` before
 - [Architecture](docs/ARCHITECTURE.md) describes the app boundaries and session lifecycle.
 - [File Types](docs/FILE-TYPES.md) lists highlighting and contextual actions.
 - [Execution Engine](docs/EXECUTION-ENGINE.md) documents private setup and the live verification procedure.
+- [Sandbox Integration](docs/SANDBOX-INTEGRATION.md) documents authorized loopback setup, the opt-in Run smoke suite, and live validation status.
 - [Roadmap](docs/ROADMAP.md), [Changelog](CHANGELOG.md), and [Security](SECURITY.md).
 
 [MIT License](LICENSE).

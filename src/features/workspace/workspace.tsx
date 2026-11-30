@@ -154,8 +154,9 @@ function WorkspaceLayout({ demo }: { demo: boolean }) {
     return () => window.removeEventListener('keydown', handler, true);
   }, []);
 
-  function endSession() {
+  async function endSession() {
     store.getState().clearSession();
+    await execution.waitForSessionStop();
     window.location.replace('/');
   }
 
@@ -180,7 +181,7 @@ function WorkspaceLayout({ demo }: { demo: boolean }) {
           <div className="action-divider" />
           <button type="button" className="button run-button" title={actionLabel} aria-label={actionLabel === 'Run JavaScript' ? 'Run' : actionLabel}
             aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
-            data-action={ActionIcon === Play ? 'run' : undefined} disabled={!active || expired || execution.stopping} onClick={runActive}><ActionIcon size={15} /><span>{actionLabel}</span></button>
+            data-action={ActionIcon === Play ? 'run' : undefined} disabled={(!active && !execution.running) || expired || execution.stopping || execution.phase === 'cleaning-up'} onClick={runActive}><ActionIcon size={15} /><span>{actionLabel}</span></button>
           {!focused && <button type="button" className="icon-button bottom-toggle" aria-pressed={bottomOpen} aria-label={bottomOpen ? 'Hide bottom panel' : 'Show bottom panel'} title={bottomOpen ? 'Hide bottom panel' : 'Show bottom panel'} onClick={() => setBottomOpen(!bottomOpen)}><PanelBottomOpen size={18} /></button>}
           <button type="button" className="icon-button focus-toggle" aria-pressed={focused} aria-label={focusLabel} title={focusLabel} onClick={() => {
             if (!focused) selectMobile('editor');
@@ -224,7 +225,7 @@ function WorkspaceLayout({ demo }: { demo: boolean }) {
               if (tab === 'Output') setMobileView('output');
               else setMobileView('terminal');
             }} onClose={() => setBottomOpen(false)}
-              output={<OutputPanel entry={execution.entry} running={execution.running} stopping={execution.stopping} onClear={execution.clear} onStop={execution.stop} />} />
+              output={<OutputPanel entry={execution.entry} phase={execution.phase} stopping={execution.stopping} onClear={execution.clear} onStop={execution.stop} />} />
           </>}
         </main>
 

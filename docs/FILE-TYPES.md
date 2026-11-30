@@ -19,10 +19,10 @@ Sessio detects extensions and special names case-insensitively. Special names ta
 | Markdown | `.md`, `.markdown` | CodeMirror | Preview |
 | YAML | `.yaml`, `.yml` | CodeMirror | Editing |
 | XML | `.xml` | CodeMirror | Editing |
-| PHP | `.php` | CodeMirror | Editing |
+| PHP | `.php` | CodeMirror | PHP CLI planned |
 | Go | `.go` | Stream mode | Go toolchain planned |
 | Rust | `.rs` | CodeMirror | Rust toolchain planned |
-| Ruby | `.rb` | Stream mode | Editing |
+| Ruby | `.rb` | Stream mode | Ruby runtime planned |
 | Shell | `.sh` | Stream mode | Editing |
 | PowerShell | `.ps1` | Stream mode | Editing |
 | Kotlin | `.kt` | Stream mode | Kotlin toolchain planned |

@@ -19,6 +19,16 @@ Sessio IDE is an MIT-licensed, lightweight, mobile-first IDE for temporary brows
 ## Session, privacy, and feature boundaries
 
 - **Available** · Setup templates, local file operations, CodeMirror editing, scoped editor preferences, Focus, panel resizing, static previews, JSON validation, and JSON/ZIP export.
-- **Experimental** · Opt-in Vercel Sandbox for standalone JavaScript, Python, and erasable TypeScript on an authorized loopback development server only. Production must reject execution before reading a body. Keep validation, fixed command plans, caps, deny-all egress, and cleanup. Keep credentials and source out of logs. Never expose credentials or enable anonymous execution. See [Security](SECURITY.md) and [Execution Engine](docs/EXECUTION-ENGINE.md).
+- **Experimental** · Opt-in Vercel Sandbox for standalone JavaScript, Python, and erasable TypeScript on an authorized loopback development server only. Production must reject execution before reading a body. Keep the SDK and OIDC credentials server-side. Keep validation, fixed command plans, caps, deny-all egress, and cleanup. Keep credentials and source out of logs. Require explicit authorization before acquiring credentials or running the live smoke suite. Keep real CLI evidence, SDK Run results, and controlled fixtures distinct. See [Security](SECURITY.md) and [Sandbox Integration](docs/SANDBOX-INTEGRATION.md).
 - **Planned** · Server-managed sessions, GitHub OAuth, hosted execution, a Linux terminal, permitted MCP tools, provider-neutral BYOK, and collaborative AI. Track scope in the [Roadmap](docs/ROADMAP.md).
 - Use absolute session deadlines and recheck on resume. Clear the live editor and cancel associated work at expiry. Hold exportable files in memory for at most two minutes after the deadline while the app can run. Never persist workspace files, output, or credentials in browser storage. Describe disposal as clearing application state.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

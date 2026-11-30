@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWorkspaceStore } from '@/stores/workspace-context';
 import { sessionIsActive } from '@/stores/workspace-store';
-import type { ExecutionResult } from './contracts';
+import { executionStreamType, type ExecutionPhase, type ExecutionResult } from './contracts';
+import { readExecutionStream } from './read-execution-stream';
 
 export type OutputEntry = { kind: 'notice'; title: string; detail: string; tone: 'info' | 'success' | 'warning' | 'error' }
   | { kind: 'execution'; result: ExecutionResult };
 
-type Job = { id: string; controller: AbortController; token: string; submitted: boolean };
+type Job = { id: string; controller: AbortController; token: string; stopping: boolean };
 
 async function requestStop(job: Job) {
-  if (!job.submitted) return false;
+  if (!job.token) return false;
   try {
     const response = await fetch('/api/execution', {
-      method: 'DELETE', keepalive: true,
+      method: 'DELETE', keepalive: true, redirect: 'error',
       signal: AbortSignal.timeout(3000),
       headers: { Authorization: `Bearer ${job.token}`, 'X-Sessio-Execution': job.id },
     });
@@ -24,7 +25,8 @@ export function useWorkspaceExecution() {
   const store = useWorkspaceStore();
   const current = useRef<Job>(null);
   const token = useRef('');
-  const [running, setRunning] = useState(false);
+  const sessionStop = useRef<Promise<boolean>>(null);
+  const [phase, setPhase] = useState<ExecutionPhase | 'checking' | null>(null);
   const [stopping, setStopping] = useState(false);
   const [authorizationPath, setAuthorizationPath] = useState<string>();
   const [entry, setEntry] = useState<OutputEntry | null>(null);
@@ -35,14 +37,13 @@ export function useWorkspaceExecution() {
       current.current = null;
       token.current = '';
       if (job) {
-        void requestStop(job);
-        job.controller.abort();
+        sessionStop.current = requestStop(job).finally(() => job.controller.abort());
       }
     }
     const unsubscribe = store.subscribe((next) => {
       if (sessionIsActive(next.expiresAt)) return;
       discard();
-      setRunning(false);
+      setPhase(null);
       setStopping(false);
       setAuthorizationPath(undefined);
       setEntry(null);
@@ -62,16 +63,19 @@ export function useWorkspaceExecution() {
       notice('No execution output', 'Remote execution is disabled here. An authorized local sandbox is required.', 'warning');
       return;
     }
-    const job: Job = { id: crypto.randomUUID(), controller: new AbortController(), token: providedToken, submitted: Boolean(providedToken) };
+    const job: Job = { id: crypto.randomUUID(), controller: new AbortController(), token: providedToken, stopping: false };
     current.current = job;
     setEntry(null);
-    setRunning(true);
+    setPhase('checking');
     setAuthorizationPath(undefined);
     try {
-      const headers = { Authorization: `Bearer ${providedToken}` };
       const response = await fetch('/api/execution', {
-        method: 'POST', signal: job.controller.signal,
-        headers: providedToken ? { ...headers, 'Content-Type': 'application/json' } : { 'X-Sessio-Probe': '1' },
+        method: 'POST', signal: AbortSignal.any([job.controller.signal, AbortSignal.timeout(60_000)]),
+        redirect: 'error',
+        headers: providedToken ? {
+          Authorization: `Bearer ${providedToken}`, 'Content-Type': 'application/json',
+          'X-Sessio-Execution': job.id, Accept: executionStreamType,
+        } : { 'X-Sessio-Probe': '1' },
         body: providedToken ? JSON.stringify({ id: job.id, path, source }) : undefined,
       });
       if (current.current !== job || !sessionIsActive(store.getState().expiresAt)) return;
@@ -82,20 +86,26 @@ export function useWorkspaceExecution() {
       } else if (response.status === 404 || response.status === 403) {
         notice('No execution output', 'Remote execution is disabled here. An authorized local sandbox is required.', 'warning');
       } else if (!response.ok) {
-        const data = await response.json() as { error?: string };
-        if (current.current === job && sessionIsActive(store.getState().expiresAt)) notice('Execution unavailable', data.error ?? 'The sandbox request failed.', 'error');
+        notice('Execution unavailable', response.status === 429 ? 'Wait for the current sandbox to finish and try again.'
+          : response.status === 400 || response.status === 413 ? 'The selected file could not be accepted.'
+          : 'The sandbox request failed.', 'error');
       } else {
-        const result = await response.json() as ExecutionResult;
+        const result = await readExecutionStream(response, job.id, (nextPhase) => {
+          if (current.current === job && sessionIsActive(store.getState().expiresAt)) setPhase(nextPhase);
+        });
         if (current.current !== job || !sessionIsActive(store.getState().expiresAt)) return;
         token.current = providedToken;
         setEntry({ kind: 'execution', result });
       }
     } catch {
-      if (current.current === job && sessionIsActive(store.getState().expiresAt)) notice('Execution unavailable', 'Unable to complete the sandbox request.', 'error');
+      if (current.current === job && sessionIsActive(store.getState().expiresAt)) {
+        void requestStop(job);
+        notice('Execution unavailable', 'Unable to complete the sandbox request.', 'error');
+      }
     } finally {
       if (current.current === job) {
         current.current = null;
-        setRunning(false);
+        setPhase(null);
         setStopping(false);
       }
     }
@@ -103,18 +113,21 @@ export function useWorkspaceExecution() {
 
   async function stop() {
     const job = current.current;
-    if (!job || stopping) return;
+    if (!job || job.stopping || phase === 'cleaning-up') return;
+    job.stopping = true;
     setStopping(true);
     if (await requestStop(job) || current.current !== job) return;
     current.current = null;
     job.controller.abort();
-    setRunning(false);
+    setPhase(null);
     setStopping(false);
-    notice('Stop requested', 'The connection was closed. A sandbox that was started has a service-side deadline.', 'warning');
+    if (job.token) notice('Stop requested', 'The connection was closed. A sandbox that was started has a service-side deadline.', 'warning');
+    else notice('Request cancelled', 'The sandbox availability check was cancelled.');
   }
 
   return {
-    entry, running, stopping, authorizationPath, run, stop, notice,
+    entry, phase, running: phase !== null, stopping, authorizationPath, run, stop, notice,
+    waitForSessionStop: () => sessionStop.current,
     clear: () => setEntry(null), dismissAuthorization: () => setAuthorizationPath(undefined),
   };
 }

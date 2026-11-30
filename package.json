@@ -12,7 +12,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "sandbox:smoke": "node scripts/smoke-sandbox.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",

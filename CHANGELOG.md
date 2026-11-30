@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Phase 03.1
+
+- Report server-driven provisioning, execution, and cleanup phases for private Run, plus provider-reported command duration when available.
+- Limit SDK authentication to the explicit local OIDC token. Support cancellation during body ingestion and provisioning and wait for Stop acknowledgement on manual workspace closure.
+- Add an opt-in browser smoke suite for all seven supported extensions, failure paths, output limits, egress, and cleanup. Public execution remains closed.
+
 ## 0.1.0-alpha
 
 ### Added

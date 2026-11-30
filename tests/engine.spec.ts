@@ -1,13 +1,25 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test } from '@playwright/test';
 import { canRunFile, fileTypes, identifyFile } from '../src/features/editor/file-types';
+import { executionStreamType, type ExecutionPhase } from '../src/features/execution/contracts';
+import { readExecutionStream } from '../src/features/execution/read-execution-stream';
+import { createExecutionHandler } from '../src/features/execution/server/execution-handler';
 import { localAccess } from '../src/features/execution/server/local-access';
+import { sandboxOidcContext } from '../src/features/execution/server/oidc-context';
 import { maxRequestBytes, readExecutionRequest, validExecutionRequest } from '../src/features/execution/server/validate-request';
 import { vercelProvider } from '../src/features/execution/server/vercel-provider';
 import { resolveExecution } from '../src/features/execution/runtimes';
 import { createWorkspaceStore, hasUnexported } from '../src/stores/workspace-store';
 
 const id = 'fef02f31-05c5-4f39-8ea6-bc94ad52826e';
+const operatorKey = 'controlled-test-operator-key-32chars';
+const enabled = { NODE_ENV: 'development', SESSIO_SANDBOX_DEV: '1', SESSIO_SANDBOX_DEV_TOKEN: operatorKey, VERCEL_OIDC_TOKEN: 'test-fixture' };
+const endpoint = 'http://127.0.0.1:3000/api/execution';
+const runHeaders = {
+  Host: '127.0.0.1:3000', Origin: 'http://127.0.0.1:3000', Authorization: `Bearer ${operatorKey}`,
+  'X-Sessio-Execution': id, 'Content-Type': 'application/json',
+};
+const input = { id, path: 'sample.js', source: 'console.log("fixture")' };
 
 test('recognizes every extension, special name, and unknown files', () => {
   for (const type of Object.values(fileTypes)) {
@@ -30,6 +42,10 @@ test('resolves allowlisted runtimes and rejects traversal, extra arguments and u
   expect(resolveExecution('src/test.ts')).toMatchObject({ runtime: { id: 'node' }, check: null, run: { args: ['./entry.ts'] } });
   expect(resolveExecution('script.py')).toMatchObject({ runtime: { id: 'python' }, run: { cmd: 'python3', args: ['-I', '-B', './entry.py'] } });
   for (const path of ['view.tsx', 'view.jsx', 'script.sh', 'Main.java', 'README.md', 'package.json', '.env']) expect(canRunFile(path)).toBeUndefined();
+  for (const path of ['a.c', 'a.cpp', 'a.cs', 'a.go', 'a.rs', 'a.php', 'a.rb', 'a.kt']) expect(resolveExecution(path)).toBeNull();
+  for (const extension of ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts']) {
+    expect(resolveExecution(`code.${extension}`)).toMatchObject({ runtime: { id: 'node' }, entry: `entry.${extension}` });
+  }
   expect(validExecutionRequest({ id, path: 'code.py', source: 'print(2)' })).toBe(true);
   for (const path of ['../code.py', '/code.py', 'C:\\code.py', 'src/../code.py', 'a/\\code.py', 'src/.../code.py', 'src/AUX.js']) {
     expect(validExecutionRequest({ id, path, source: '' })).toBe(false);
@@ -39,20 +55,31 @@ test('resolves allowlisted runtimes and rejects traversal, extra arguments and u
 });
 
 test('requires an explicit flag, loopback origin and operator authorization', () => {
-  const token = 'controlled-test-operator-key-32chars';
-  const env = { NODE_ENV: 'development', SESSIO_SANDBOX_DEV: '1', SESSIO_SANDBOX_DEV_TOKEN: token, VERCEL_OIDC_TOKEN: 'test-fixture' };
+  const env = enabled;
   const headers = new Headers({ host: '127.0.0.1:3000', origin: 'http://127.0.0.1:3000', 'sec-fetch-site': 'same-origin' });
   expect(localAccess(headers, {})).toBe(404);
   expect(localAccess(headers, { ...env, NODE_ENV: 'production' })).toBe(404);
   expect(localAccess(headers, { ...env, VERCEL: '1' })).toBe(404);
   expect(localAccess(headers, env)).toBe(401);
-  headers.set('authorization', `Bearer ${token}`);
+  headers.set('authorization', `Bearer ${operatorKey}`);
   expect(localAccess(headers, env)).toBe(200);
   headers.set('origin', 'https://example.test');
   expect(localAccess(headers, env)).toBe(403);
   headers.set('host', 'example.test:3000');
   headers.set('origin', 'http://example.test:3000');
   expect(localAccess(headers, env)).toBe(403);
+});
+
+test('scopes SDK authentication to an unexpired explicit OIDC token', () => {
+  const createToken = (exp: number) => {
+    const payload = Buffer.from(JSON.stringify({ owner_id: 'team_fixture', project_id: 'prj_fixture', exp })).toString('base64url');
+    return `fixture.${payload}.fixture`;
+  };
+  const future = createToken(Date.now() / 1000 + 60);
+  expect(sandboxOidcContext(future)).toEqual({ teamId: 'team_fixture', projectId: 'prj_fixture', token: future });
+  expect(sandboxOidcContext(createToken(Date.now() / 1000 - 1))).toBeNull();
+  expect(sandboxOidcContext(undefined)).toBeNull();
+  expect(sandboxOidcContext('invalid.token')).toBeNull();
 });
 
 test('production rejects unauthenticated execution before parsing the body', async ({ request }) => {
@@ -87,6 +114,7 @@ test('rejects oversized streams and cancels an interrupted execution request bod
 
 test('provider transfers only the selected file, captures bounded streams and cleans up', async () => {
   const actions: string[] = [];
+  const phases: ExecutionPhase[] = [];
   const provider = vercelProvider(async (_name, runtime) => ({
     async writeFiles(files) {
       expect(runtime.id).toBe('node');
@@ -100,17 +128,81 @@ test('provider transfers only the selected file, captures bounded streams and cl
         stdout.write('x'.repeat(20_000));
         stderr.write('warning from fixture');
       }
-      return { exitCode: 0 };
+      return { exitCode: 0, durationMs: 7 };
     },
     async stop() { actions.push('stop'); },
     async delete() { actions.push('delete'); },
   }));
 
-  const result = await provider.execute({ id, path: 'src/MAIN.JS', source: 'console.log("test")' }, new AbortController().signal);
-  expect(result).toMatchObject({ path: 'src/MAIN.JS', exitCode: 0, status: 'succeeded', cleanupConfirmed: true, outputTruncated: true });
+  const result = await provider.execute({ id, path: 'src/MAIN.JS', source: 'console.log("test")' }, new AbortController().signal, (phase) => phases.push(phase));
+  expect(result).toMatchObject({ path: 'src/MAIN.JS', exitCode: 0, status: 'succeeded', commandDurationMs: 7, cleanupConfirmed: true, outputTruncated: true });
   expect(result.stdout).toHaveLength(16_384);
   expect(result.stderr).toBe('warning from fixture');
   expect(actions).toEqual(['write', 'node --check ./entry.js', 'node ./entry.js', 'stop', 'delete']);
+  expect(phases).toEqual(['provisioning', 'running', 'cleaning-up']);
+});
+
+test('provider cancels a stalled provisioning attempt without uploading source', async () => {
+  const begin = Promise.withResolvers<void>();
+  const controller = new AbortController();
+  const provider = vercelProvider(async (_name, _runtime, signal) => {
+    begin.resolve();
+    await delay(1000, undefined, { signal });
+    throw new Error('Unexpected provisioning completion.');
+  });
+  const result = provider.execute(input, controller.signal);
+  await begin.promise;
+  controller.abort();
+  await expect(result).resolves.toMatchObject({ status: 'cancelled', cleanupConfirmed: false, commandDurationMs: null });
+});
+
+test('authorized cancellation can interrupt the body read before provisioning', async () => {
+  const handler = createExecutionHandler(async () => { throw new Error('Provider must stay unloaded.'); }, enabled);
+  const options = { method: 'POST', headers: runHeaders, duplex: 'half' } as const;
+  const response = handler.POST(new Request(endpoint, { ...options, body: new ReadableStream() }));
+  expect(handler.DELETE(new Request(endpoint, { method: 'DELETE', headers: runHeaders })).status).toBe(202);
+  expect((await response).status).toBe(409);
+  const mismatched = { ...input, id: crypto.randomUUID() };
+  expect((await handler.POST(new Request(endpoint, { ...options, body: JSON.stringify(mismatched) }))).status).toBe(400);
+});
+
+test('streams actual provider stages and holds the slot through cancellation cleanup', async () => {
+  const entered = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  const cleaning = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const handler = createExecutionHandler(async () => vercelProvider(async () => ({
+    async writeFiles() {},
+    async runCommand({ args, signal }) {
+      if (args.includes('--check')) return { exitCode: 0 };
+      started.resolve();
+      return delay(1000, { exitCode: 0 }, { signal });
+    },
+    async stop() { await finish.promise; },
+    async delete() {},
+  })), enabled);
+  const submit = () => handler.POST(new Request(endpoint, {
+    method: 'POST', headers: { ...runHeaders, Accept: executionStreamType }, body: JSON.stringify(input),
+  }));
+  const response = await submit();
+  const phases: ExecutionPhase[] = [];
+  const reading = readExecutionStream(response, id, (phase) => {
+    phases.push(phase);
+    if (phase === 'provisioning') entered.resolve();
+    if (phase === 'cleaning-up') cleaning.resolve();
+  });
+  try {
+    await entered.promise;
+    await started.promise;
+    expect(handler.DELETE(new Request(endpoint, { method: 'DELETE', headers: runHeaders })).status).toBe(202);
+    await cleaning.promise;
+    expect((await submit()).status).toBe(429);
+  } finally {
+    finish.resolve();
+  }
+  await expect(reading).resolves.toMatchObject({ id, status: 'cancelled', cleanupConfirmed: true });
+  expect(phases).toEqual(['provisioning', 'running', 'cleaning-up']);
+  expect((await submit()).status).toBe(429);
 });
 
 test('provider distinguishes syntax failure, runtime exit, timeout and cancellation', async () => {

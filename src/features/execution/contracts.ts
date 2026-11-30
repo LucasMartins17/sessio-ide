@@ -15,6 +15,14 @@ export interface RuntimeDefinition {
 export type ExecutionStatus =
   | 'running' | 'succeeded' | 'failed' | 'compile-error' | 'timeout' | 'cancelled' | 'unavailable' | 'provider-error';
 
+export type ExecutionPhase = 'provisioning' | 'running' | 'cleaning-up';
+export const executionStreamType = 'application/x-ndjson';
+
+export type ExecutionEvent =
+  | { type: 'phase'; phase: ExecutionPhase }
+  | { type: 'result'; result: ExecutionResult }
+  | { type: 'error' };
+
 export interface ExecutionRequest {
   id: string;
   path: string;
@@ -31,6 +39,7 @@ export interface ExecutionResult {
   stderr: string;
   exitCode: number | null;
   durationMs: number;
+  commandDurationMs: number | null;
   outputTruncated: boolean;
   cleanupConfirmed: boolean;
   compilationError?: string;
@@ -40,5 +49,5 @@ export interface ExecutionResult {
 export interface ExecutionProvider {
   readonly id: string;
   readonly capabilities: ExecutionCapabilities;
-  execute(request: ExecutionRequest, signal: AbortSignal): Promise<ExecutionResult>;
+  execute(request: ExecutionRequest, signal: AbortSignal, onPhase?: (phase: ExecutionPhase) => void): Promise<ExecutionResult>;
 }

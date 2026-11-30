@@ -16,13 +16,14 @@ export function validExecutionRequest(payload: unknown): payload is ExecutionReq
     !source.includes('\0') && Buffer.byteLength(source) <= 512_000;
 }
 
-export async function readExecutionRequest(request: Request) {
+export async function readExecutionRequest(request: Request, requestSignal = request.signal) {
   const declared = request.headers.get('content-length');
   if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maxRequestBytes)) throw new RangeError();
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json' || !request.body) return null;
   const reader = request.body.getReader();
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(bodyTimeoutMs)]);
+  const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(bodyTimeoutMs)]);
   const cancel = () => { void reader.cancel().catch(() => {}); };
+  if (signal.aborted) cancel();
   signal.addEventListener('abort', cancel, { once: true });
   const chunks: Uint8Array[] = [];
   let length = 0;
