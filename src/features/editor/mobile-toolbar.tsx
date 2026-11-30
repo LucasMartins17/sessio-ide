@@ -38,8 +38,13 @@ function preserveEditorFocus(event: MouseEvent<HTMLButtonElement>) {
   event.preventDefault();
 }
 
-export function MobileToolbar({ getEditor, language }: { getEditor: () => EditorView | null; language: FileTypeId }) {
-  const [expanded, setExpanded] = useState(false);
+export function MobileToolbar({ getEditor, language, expandedByDefault }: {
+  getEditor: () => EditorView | null;
+  language: FileTypeId;
+  expandedByDefault: boolean;
+}) {
+  const [expanded, setExpanded] = useState(expandedByDefault);
+  const [symbolsVisible, setSymbolsVisible] = useState(true);
   const ordered = [...new Set([...(priorities[language] ?? []), ...symbols, ...additionalSymbols])];
 
   function apply(run: (view: EditorView) => void) {
@@ -60,14 +65,18 @@ export function MobileToolbar({ getEditor, language }: { getEditor: () => Editor
 
   return (
     <div className="mobile-tools" aria-label="Programming toolbar" role="group">
-      <div className="mobile-tools-row mobile-tools-actions">
+      <div className="mobile-actions-row">
+        <button type="button" className="mobile-symbol-toggle" aria-label={symbolsVisible ? 'Hide symbols' : 'Show symbols'} aria-expanded={symbolsVisible}
+          onMouseDown={preserveEditorFocus} onClick={() => setSymbolsVisible(!symbolsVisible)}>{'{ }'}</button>
+        <div className="mobile-tools-row mobile-tools-actions">
         {actions.map(({ label, icon: Icon, run }) => (
           <button key={label} type="button" aria-label={label} title={label} onMouseDown={preserveEditorFocus} onClick={() => apply(run)}>
             {Icon ? <Icon size={17} /> : 'Tab'}
           </button>
         ))}
+        </div>
       </div>
-      <div className="mobile-symbols">
+      {symbolsVisible && <div className="mobile-symbols">
         <button type="button" className="mobile-symbol-toggle" aria-label="Additional symbols" aria-expanded={expanded}
           onMouseDown={preserveEditorFocus} onClick={() => setExpanded(!expanded)}>
           {expanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
@@ -79,8 +88,8 @@ export function MobileToolbar({ getEditor, language }: { getEditor: () => Editor
           </button>
         ))}
         </div>
-      </div>
-      {expanded && <div className="mobile-tools-row mobile-tools-symbols" role="group" aria-label="Additional programming symbols">
+      </div>}
+      {symbolsVisible && expanded && <div className="mobile-tools-row mobile-tools-symbols" role="group" aria-label="Additional programming symbols">
         {ordered.slice(15).map((symbol) => (
           <button key={symbol} type="button" aria-label={`Insert ${symbol}`} onMouseDown={preserveEditorFocus} onClick={() => apply((view) => typeSymbol(view, symbol))}>{symbol}</button>
         ))}

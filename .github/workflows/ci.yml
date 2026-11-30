@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:e2e
+      - name: Firefox compatibility
+        env:
+          PLAYWRIGHT_BROWSER: firefox
+        run: npm run test:e2e -- --grep @cross-browser
+      - name: WebKit compatibility
+        env:
+          PLAYWRIGHT_BROWSER: webkit
+        run: npm run test:e2e -- --grep @cross-browser

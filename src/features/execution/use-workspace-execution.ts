@@ -74,7 +74,7 @@ export function useWorkspaceExecution() {
         headers: providedToken ? { ...headers, 'Content-Type': 'application/json' } : { 'X-Sessio-Probe': '1' },
         body: providedToken ? JSON.stringify({ id: job.id, path, source }) : undefined,
       });
-      if (current.current !== job) return;
+      if (current.current !== job || !sessionIsActive(store.getState().expiresAt)) return;
       if (response.status === 401) {
         token.current = '';
         setAuthorizationPath(path);
@@ -83,15 +83,15 @@ export function useWorkspaceExecution() {
         notice('No execution output', 'Remote execution is disabled here. An authorized local sandbox is required.', 'warning');
       } else if (!response.ok) {
         const data = await response.json() as { error?: string };
-        if (current.current === job) notice('Execution unavailable', data.error ?? 'The sandbox request failed.', 'error');
+        if (current.current === job && sessionIsActive(store.getState().expiresAt)) notice('Execution unavailable', data.error ?? 'The sandbox request failed.', 'error');
       } else {
         const result = await response.json() as ExecutionResult;
-        if (current.current !== job) return;
+        if (current.current !== job || !sessionIsActive(store.getState().expiresAt)) return;
         token.current = providedToken;
         setEntry({ kind: 'execution', result });
       }
     } catch {
-      if (current.current === job) notice('Execution unavailable', 'Unable to complete the sandbox request.', 'error');
+      if (current.current === job && sessionIsActive(store.getState().expiresAt)) notice('Execution unavailable', 'Unable to complete the sandbox request.', 'error');
     } finally {
       if (current.current === job) {
         current.current = null;

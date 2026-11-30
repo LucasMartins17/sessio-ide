@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useWorkspace, useWorkspaceStore } from '@/stores/workspace-context';
 import { hasUnexported } from '@/stores/workspace-store';
-import { defaultSessionMinutes } from './session-clock';
 
 function warnBeforeLeaving(event: BeforeUnloadEvent) {
   event.preventDefault();
@@ -10,16 +9,33 @@ function warnBeforeLeaving(event: BeforeUnloadEvent) {
 
 export function useSessionLifecycle() {
   const store = useWorkspaceStore();
-  const deadline = useWorkspace((state) => state.expiresAt);
-  const [expiredDeadline, setExpiredDeadline] = useState<number | null>(null);
+  const expired = useWorkspace((state) => state.recoveryUntil !== null);
 
   useEffect(() => {
     const state = store.getState();
-    if (state.expiresAt === null) state.startSession(defaultSessionMinutes);
+    if (state.expiresAt === null) state.startSession(state.duration);
+    let timer: number;
+    function schedule() {
+      window.clearTimeout(timer);
+      const { expiresAt, recoveryUntil, clearSession, expireSession } = store.getState();
+      if (expiresAt === null) return;
+      const remaining = (recoveryUntil ?? expiresAt) - Date.now();
+      if (remaining > 0) timer = window.setTimeout(schedule, remaining);
+      else if (recoveryUntil === null) expireSession(expiresAt);
+      else {
+        clearSession();
+        window.location.replace('/');
+      }
+    }
 
     const unsubscribe = store.subscribe((next, previous) => {
       if (hasUnexported(next) && !hasUnexported(previous)) window.addEventListener('beforeunload', warnBeforeLeaving);
       if (!hasUnexported(next) && hasUnexported(previous)) window.removeEventListener('beforeunload', warnBeforeLeaving);
+      if (next.expiresAt !== previous.expiresAt || next.recoveryUntil !== previous.recoveryUntil) {
+        // Let the expiration update reach all subscribers before checking recovery.
+        window.clearTimeout(timer);
+        timer = window.setTimeout(schedule, 0);
+      }
     });
     const onPageHide = () => store.getState().clearSession();
     const onPageShow = (event: PageTransitionEvent) => {
@@ -28,36 +44,19 @@ export function useSessionLifecycle() {
 
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', schedule);
+    window.addEventListener('focus', schedule);
+    schedule();
     return () => {
       unsubscribe();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+      window.removeEventListener('focus', schedule);
       window.removeEventListener('beforeunload', warnBeforeLeaving);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('pageshow', onPageShow);
     };
   }, [store]);
 
-  useEffect(() => {
-    if (deadline === null) return;
-    const expiresAt = deadline;
-    let timer: number;
-    function schedule() {
-      window.clearTimeout(timer);
-      const remaining = expiresAt - Date.now();
-      if (remaining <= 0) {
-        store.getState().expireSession(expiresAt);
-        setExpiredDeadline(expiresAt);
-      }
-      else timer = window.setTimeout(schedule, remaining);
-    }
-    timer = window.setTimeout(schedule, Math.max(0, expiresAt - Date.now()));
-    document.addEventListener('visibilitychange', schedule);
-    window.addEventListener('focus', schedule);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', schedule);
-      window.removeEventListener('focus', schedule);
-    };
-  }, [deadline, store]);
-
-  return deadline !== null && expiredDeadline === deadline;
+  return expired;
 }

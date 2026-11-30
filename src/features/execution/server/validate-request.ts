@@ -3,6 +3,7 @@ import type { ExecutionRequest } from '../contracts';
 import { resolveExecution } from '../runtimes';
 
 export const maxRequestBytes = 1_100_000;
+const bodyTimeoutMs = 5000;
 export const isExecutionId = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
@@ -18,22 +19,28 @@ export function validExecutionRequest(payload: unknown): payload is ExecutionReq
 export async function readExecutionRequest(request: Request) {
   const declared = request.headers.get('content-length');
   if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maxRequestBytes)) throw new RangeError();
-  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json' || !request.body) return null;
+  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json' || !request.body) return null;
   const reader = request.body.getReader();
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(bodyTimeoutMs)]);
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener('abort', cancel, { once: true });
   const chunks: Uint8Array[] = [];
   let length = 0;
   try {
+    signal.throwIfAborted();
     for (;;) {
       const { value, done } = await reader.read();
+      signal.throwIfAborted();
       if (done) break;
       length += value.byteLength;
       if (length > maxRequestBytes) {
-        await reader.cancel();
+        cancel();
         throw new RangeError();
       }
       chunks.push(value);
     }
   } finally {
+    signal.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
   const payload: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, length)));

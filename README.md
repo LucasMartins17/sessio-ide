@@ -2,25 +2,27 @@
 
 **Code anywhere. Keep what matters.**
 
-Sessio IDE is an open-source, mobile-first cloud IDE under development. Its goal is to make modern development accessible from phones, tablets, older devices, and shared computers through temporary workspaces. The project is designed for future GitHub integration, remote execution, MCP support, and provider-agnostic multi-agent AI.
+Sessio IDE v0.1.0-alpha is an open-source, lightweight, mobile-first editor for temporary workspaces. Start coding in your browser on a phone, tablet, or shared computer. No installation or account is required to use the public app.
 
-## Phase 02 · Editor and execution engine
+## Public Alpha
 
-- Open a browser-local workspace with five editable example files.
-- Create folders and files, rename, move, duplicate, delete, import UTF-8 files, and export individual files or the whole workspace as JSON or ZIP.
-- Edit recognized languages with CodeMirror 6, local completion, snippets, bracket pairing, contextual indentation, commenting, and find and replace. A file's type and icon follow its name. The status bar lets you override the editing language.
-- Preview HTML, CSS, and Markdown in an isolated frame. Validate JSON and read the result in Output.
-- On touch screens, use the native keyboard with a language-aware toolbar for symbols, cursor movement, indentation, and history. Expand the toolbar for more symbols.
-- Start with a 30-minute session. Change the duration in Session Settings, check the remaining time, and export before ending the session.
-- An optional private development adapter supports single-file JavaScript, Python, and erasable TypeScript through Vercel Sandbox. Remote execution is disabled by default and on deployments. Terminal, GitHub, MCP, and AI remain planned.
+Choose **Open Workspace**, give your workspace a name, pick a starter, and select a duration from 15 minutes to 8 hours. You can start empty or use the JavaScript, TypeScript, Python, or HTML & CSS starter. **Try the demo** opens a 30-minute session with five example files.
 
-Workspace files and edit history live in browser memory. Reloading starts a fresh demo. At expiry the editor and output are cleared. When unexported changes exist, a snapshot stays in memory until the user exports or discards it. Exported files remain on the device.
+| Capability | Status |
+| --- | --- |
+| Local templates, folders, search, import, individual downloads, JSON and ZIP exports | Available |
+| CodeMirror syntax, local autocomplete and snippets, editor preferences, and per-file language override | Available |
+| Native touch keyboard, contextual symbols, Focus, and desktop panel resizing | Available |
+| Isolated HTML, CSS, and Markdown previews and local JSON validation | Available |
+| Authorized Vercel Sandbox for standalone JavaScript, Python, and erasable TypeScript on a loopback development server | Experimental |
+| Remote sessions, public execution, interactive terminal, GitHub repository workflows, MCP, and AI | Planned |
 
-Use **Ctrl/Command+Shift+Enter** for the current Run action. Press **Shift+F10** on a file or folder to open its actions. In the editor, press **Escape**, then **Tab** to move focus out.
+Workspaces and preferences live in tab memory. Expiry closes the editor and clears output. The workspace is available for export for up to two minutes after the deadline, then the app clears it and returns home. Export anything you want to keep before reloading, closing, or discarding the session. Exported files remain on the device.
 
-## Stack
-
-Next.js App Router, React, TypeScript in strict mode, Tailwind CSS, CodeMirror 6, Zustand, Lucide React, Geist Sans, JetBrains Mono, and ESLint. Playwright covers browser flows. Fonts are self-hosted.
+- Press **Ctrl/Command+Shift+Enter** for the current Run or Preview action.
+- Press **Shift+F10** on an Explorer item to open its actions.
+- In the editor, press **Escape**, then **Tab** to move focus out.
+- Resize desktop panels by dragging the separator or focusing it and pressing the arrow keys. **Shift** increases the step.
 
 ## Develop locally
 
@@ -31,25 +33,24 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000) and choose **Open Workspace**.
+Open [localhost:3000](http://localhost:3000).
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the development server. |
 | `npm run lint` | Run ESLint. |
-| `npm run typecheck` | Generate route types and check TypeScript. |
-| `npm run build` | Build for production. |
+| `npm run typecheck` | Generate App Router types and check TypeScript. |
+| `npm run build` | Create the production build. |
 | `npm start` | Serve the production build. |
-| `npm run test:e2e` | Run Playwright against the production build. |
+| `npm run test:e2e` | Run Playwright against the production build on port 3100. |
 
-Before running browser tests, build the app and run `npx playwright install chromium`. To use an installed Chrome or Edge, set `PLAYWRIGHT_CHANNEL` to `chrome` or `msedge` instead. The Playwright configuration starts the production server automatically on port 3100.
+Build the app and install Chromium with `npx playwright install chromium` before running browser tests. Set `PLAYWRIGHT_CHANNEL` to `chrome` or `msedge` to use an existing installation. See [Contributing](CONTRIBUTING.md) for cross-browser checks.
 
-The project uses the standard Next.js build and requires zero environment variables or external services for Vercel deployment. Mobile Lighthouse Performance above 90 on the home route is an optimization target. See [file types](docs/FILE-TYPES.md) for the language matrix and the [execution engine](docs/EXECUTION-ENGINE.md) for opt-in setup, limits, and the status of live validation.
+## Documentation
 
-## Roadmap
+- [Deployment](docs/DEPLOYMENT.md) covers the default, zero-environment-variable Vercel setup and performance measurement.
+- [Architecture](docs/ARCHITECTURE.md) describes the app boundaries and session lifecycle.
+- [File Types](docs/FILE-TYPES.md) lists highlighting and contextual actions.
+- [Execution Engine](docs/EXECUTION-ENGINE.md) documents private setup and the live verification procedure.
+- [Roadmap](docs/ROADMAP.md), [Changelog](CHANGELOG.md), and [Security](SECURITY.md).
 
-Planned work includes remote filesystems, server-managed sessions, authorized execution with quotas, GitHub repository workflows, MCP discovery, and AI adapters for GPT, Claude, and Gemini. See the [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [contributing guide](CONTRIBUTING.md), and [security policy](SECURITY.md).
-
-## License
-
-[MIT](LICENSE).
+[MIT License](LICENSE).

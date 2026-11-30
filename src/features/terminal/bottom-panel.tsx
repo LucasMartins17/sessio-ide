@@ -23,7 +23,7 @@ export function BottomPanel({ active, onSelect, onClose, output }: {
   const Icon = panels.find((panel) => panel.name === active)!.icon;
 
   return (
-    <section className="bottom-panel" aria-label="Workspace tools">
+    <section id="workspace-bottom" className="bottom-panel" aria-label="Workspace tools">
       <div className="bottom-head">
         <div className="flex items-center" role="group" aria-label="Workspace tool panels">
           {panels.map(({ name, icon: TabIcon }) => (

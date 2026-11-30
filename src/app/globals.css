@@ -74,6 +74,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .button-primary:hover { background: var(--accent-bright); border-color: var(--accent-bright); }
 .button-danger { background: #3d252d; border-color: #77414d; color: #ffc0c0; }
 .button-danger:hover { background: #552d37; }
+.button:disabled { opacity: .6; }
+
+.route-message { display: grid; align-content: center; justify-items: start; gap: 14px; min-height: 100svh; width: min(480px, calc(100% - 36px)); margin-inline: auto; padding-block: 24px; }
+.route-message h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); font-weight: 680; line-height: 1.1; }
+.route-message p { color: var(--muted); }
+.route-message > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.route-message .button { min-height: 44px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

@@ -4,6 +4,7 @@ import { isExecutionId, readExecutionRequest } from '@/features/execution/server
 export const runtime = 'nodejs';
 
 let running: { id: string; controller: AbortController } | undefined;
+let reading = false;
 let lastFinished = 0;
 
 function reply(status: number, payload: unknown) {
@@ -15,14 +16,23 @@ function reject(status: number) {
     : 'Remote execution is unavailable in this environment.' });
 }
 
+export function GET() {
+  return reject(404);
+}
+
+export function OPTIONS() {
+  return reject(404);
+}
+
 export async function POST(request: Request) {
   const access = localAccess(request.headers, process.env);
   if (access !== 200) return reject(access);
   if (request.headers.get('x-sessio-probe') === '1') return reply(200, { authorized: true });
-  if (running || Date.now() - lastFinished < 1000) return reply(429, { error: 'Wait for the current sandbox to finish.' });
+  if (reading || running || Date.now() - lastFinished < 1000) return reply(429, { error: 'Wait for the current sandbox to finish.' });
 
   try {
-    const input = await readExecutionRequest(request);
+    reading = true;
+    const input = await readExecutionRequest(request).finally(() => { reading = false; });
     if (!input) return reply(400, { error: 'Invalid execution request.' });
     if (running || Date.now() - lastFinished < 1000) return reply(429, { error: 'Wait for the current sandbox to finish.' });
     const controller = new AbortController();
@@ -37,6 +47,7 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     return error instanceof RangeError ? reply(413, { error: 'Execution payload exceeds the size limit.' })
+      : error instanceof DOMException && error.name === 'TimeoutError' ? reply(408, { error: 'Execution payload timed out.' })
       : error instanceof SyntaxError || error instanceof TypeError ? reply(400, { error: 'Invalid execution request.' })
         : reply(502, { error: 'The remote sandbox request failed.' });
   }

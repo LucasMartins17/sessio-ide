@@ -11,6 +11,7 @@ const redoKey = isMac ? 'Meta+Shift+z' : 'Control+y';
 async function openWorkspace(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Workspace' }).click();
+  await page.getByRole('link', { name: 'Try the demo' }).click();
   await expect(page).toHaveURL(/\/workspace\/?$/);
   await expect(editor(page, 'src/index.js')).toBeVisible();
 }
@@ -198,7 +199,7 @@ test.describe('touch editing', () => {
   });
 });
 
-for (const width of [360, 390, 768, 1024, 1440]) {
+for (const width of [320, 360, 390, 768, 1024, 1440]) {
   test(`home and workspace fit a ${width}px viewport`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openWorkspace(page);

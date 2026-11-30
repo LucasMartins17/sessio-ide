@@ -2,10 +2,11 @@
 
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { maxFileUnits, maxWorkspaceUnits } from '@/lib/workspace-files';
 import { useWorkspace, useWorkspaceStore } from '@/stores/workspace-context';
-import { documentExtensions, editorExtensions } from './editor-extensions';
+import { sessionIsActive } from '@/stores/workspace-store';
+import { documentExtensions, editorExtensions, preferenceExtensions } from './editor-extensions';
 import { fileTypes, identifyFile } from './file-types';
 import { MobileToolbar } from './mobile-toolbar';
 
@@ -21,11 +22,13 @@ export default function CodeEditor() {
   const path = useWorkspace((state) => state.activePath);
   const mode = useWorkspace((state) => state.activePath ? state.languageOverrides.get(state.activePath) : undefined);
   const reveal = useWorkspace((state) => state.reveal);
+  const settings = useWorkspace((state) => state.settings);
   const host = useRef<HTMLDivElement>(null);
   const current = useRef<EditorView>(null);
   const cache = useRef(new Map<number, CachedEditor>());
   const language = useRef(new Compartment());
   const context = useRef(new Compartment());
+  const preferences = useRef(new Compartment());
   const [limitReached, setLimitReached] = useState<string>();
   const type = mode ? fileTypes[mode] : identifyFile(path ?? '').type;
 
@@ -59,24 +62,32 @@ export default function CodeEditor() {
       EditorState.changeFilter.of((transaction) => {
         if (!transaction.docChanged) return true;
         const length = transaction.newDoc.length;
-        const { size, files } = store.getState();
+        const { size, files, expiresAt } = store.getState();
+        if (!sessionIsActive(expiresAt)) return false;
         const allowed = length <= maxFileUnits && size + length - (files.get(filepath)?.length ?? 0) <= maxWorkspaceUnits;
-        setLimitReached(allowed ? undefined : filepath);
-        return allowed;
+        let containsNull = false;
+        if (allowed) transaction.changes.iterChanges((_fromA, _toA, _fromB, _toB, inserted) => {
+          if (!containsNull) containsNull = inserted.toString().includes('\0');
+        });
+        setLimitReached(allowed && !containsNull ? undefined : filepath);
+        return allowed && !containsNull;
       }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) store.getState().editFile(filepath, update.state.doc.toString());
         if (update.docChanged || update.selectionSet) updateCursor(update.state);
       }),
     ];
+    const preferenceContext = preferences.current;
+    const settingsExtensions = preferenceExtensions(store.getState().settings, type);
     const state = saved ? saved.state.update({
       effects: [
         documentContext.reconfigure(extensions),
+        preferenceContext.reconfigure(settingsExtensions),
         ...(syntax ? [] : [compartment.reconfigure([])]),
       ],
     }).state : EditorState.create({
       doc: store.getState().files.get(filepath) ?? '',
-      extensions: [...editorExtensions, documentContext.of(extensions), compartment.of([])],
+      extensions: [...editorExtensions, documentContext.of(extensions), compartment.of([]), preferenceContext.of(settingsExtensions)],
     });
     const view = new EditorView({ state, parent: host.current });
     current.current = view;
@@ -90,13 +101,14 @@ export default function CodeEditor() {
         if (disposed) return;
         view.dispatch({ effects: compartment.reconfigure(extension) });
         syntax = syntaxKey;
-      }).catch((error: unknown) => {
-        if (!disposed) console.error('Unable to load language support.', error);
+      }).catch(() => {
+        if (!disposed) host.current?.setAttribute('data-syntax-unavailable', 'true');
       });
     }
 
     return () => {
       disposed = true;
+      view.dom.parentElement?.removeAttribute('data-syntax-unavailable');
       if ([...store.getState().fileIds.values()].includes(id)) fileStates.set(id, {
         state: view.state,
         syntax,
@@ -110,6 +122,11 @@ export default function CodeEditor() {
 
   useLayoutEffect(() => {
     const view = current.current;
+    if (view) view.dispatch({ effects: preferences.current.reconfigure(preferenceExtensions(settings, type)) });
+  }, [settings, type]);
+
+  useLayoutEffect(() => {
+    const view = current.current;
     if (!view || !reveal || reveal.path !== path) return;
     const from = Math.min(reveal.offset, view.state.doc.length);
     const to = Math.min(from + reveal.length, view.state.doc.length);
@@ -118,9 +135,10 @@ export default function CodeEditor() {
 
   return (
     <>
-      <div className="editor-host" ref={host} hidden={!path} />
-      {path && limitReached === path && <p className="editor-limit" role="status">Edit exceeds the file or workspace size limit.</p>}
-      {path && <MobileToolbar key={path} getEditor={() => current.current} language={type.id} />}
+      <div className="editor-host" ref={host} hidden={!path} style={settings.fontSize === null ? undefined : { '--editor-font-size': `${settings.fontSize}px` } as CSSProperties} />
+      <p className="syntax-unavailable editor-limit" role="status">Syntax highlighting couldn’t load. You can still edit and export this file.</p>
+      {path && limitReached === path && <p className="editor-limit" role="status">This edit exceeds the text limits or contains unsupported null characters.</p>}
+      {path && settings.mobileToolbar !== 'hidden' && <MobileToolbar key={settings.mobileToolbar} expandedByDefault={settings.mobileToolbar === 'expanded'} getEditor={() => current.current} language={type.id} />}
     </>
   );
 }

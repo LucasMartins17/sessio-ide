@@ -1,16 +1,17 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, completeAnyWord } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab, insertNewline } from '@codemirror/commands';
 import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { EditorState, Prec } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import type { FileType } from './file-types';
+import type { EditorSettings } from './editor-settings';
 
 const theme = EditorView.theme({
   '&': { height: '100%', color: 'var(--text)', backgroundColor: 'var(--editor)' },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'var(--font-code)', fontSize: '.875rem', lineHeight: '1.75', overscrollBehavior: 'contain' },
+  '.cm-scroller': { fontFamily: 'var(--font-code)', fontSize: 'var(--editor-font-size, var(--editor-default-size, .875rem))', lineHeight: '1.75', overscrollBehavior: 'contain' },
   '.cm-content': { padding: '13px 0 28px', caretColor: 'var(--accent-bright)' },
   '.cm-line': { padding: '0 13px' },
   '.cm-gutters': { backgroundColor: 'var(--editor)', color: 'var(--muted)', borderRight: '1px solid var(--border-soft)' },
@@ -39,13 +40,24 @@ const highlight = HighlightStyle.define([
 ]);
 
 export const editorExtensions = [
-  theme, syntaxHighlighting(highlight), lineNumbers(), drawSelection(),
-  highlightActiveLine(), highlightActiveLineGutter(), highlightSelectionMatches(),
-  history(), bracketMatching(), closeBrackets(), indentOnInput(),
+  theme, syntaxHighlighting(highlight), drawSelection(),
+  highlightActiveLine(), highlightSelectionMatches(),
+  history(), bracketMatching(),
   EditorState.allowMultipleSelections.of(true),
-  autocompletion({ maxRenderedOptions: 12 }),
-  keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+  keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
 ];
+
+export function preferenceExtensions(settings: EditorSettings, type: FileType) {
+  const width = settings.tabSize ?? type.indent;
+  return [
+    indentUnit.of(' '.repeat(width)), EditorState.tabSize.of(width),
+    settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : [],
+    settings.wordWrap ? EditorView.lineWrapping : [],
+    settings.closeBrackets ? [closeBrackets(), Prec.high(keymap.of(closeBracketsKeymap))] : [],
+    settings.autocomplete ? autocompletion({ maxRenderedOptions: 12 }) : [],
+    settings.autoIndent ? indentOnInput() : Prec.high(keymap.of([{ key: 'Enter', run: insertNewline, shift: insertNewline }])),
+  ];
+}
 
 export function documentExtensions(path: string, type: FileType) {
   const brackets = ['(', '[', '{', "'", '"', '`'];
@@ -53,7 +65,6 @@ export function documentExtensions(path: string, type: FileType) {
   if (type.id === 'html' || type.id === 'xml') brackets.push('<');
 
   return [
-    indentUnit.of(' '.repeat(type.indent)), EditorState.tabSize.of(type.indent),
     Prec.high(EditorState.languageData.of(() => [{ closeBrackets: { brackets }, ...(type.comments ? { commentTokens: type.comments } : {}) }])),
     type.autocomplete === 'words' ? EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }]) : [],
     EditorView.contentAttributes.of({

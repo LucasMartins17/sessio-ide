@@ -1,0 +1,36 @@
+# Deploy the Public Alpha
+
+Sessio IDE v0.1.0-alpha uses the standard Next.js App Router build. The public version requires no environment variables, external datastore, Sandbox credentials, or AI service.
+
+## Vercel
+
+1. Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run test:e2e`. Install Playwright Chromium before the browser tests.
+2. Connect [the official GitHub repository](https://github.com/LucasMartins17/sessio-ide) to a Vercel project. Select the Next.js preset, the repository root, and Node.js 24 to match CI. Use the default build and output settings. [Next.js on Vercel](https://vercel.com/docs/frameworks/full-stack/nextjs)
+3. Leave environment variables empty. Keep Sandbox development flags, operator credentials, and Vercel OIDC fixtures out of the public project. Use Vercel’s native Git integration for preview and production deployments.
+4. Review the preview deployment. Open `/`, create and edit a workspace, check a static preview and a ZIP export, and try a narrow touch viewport. Check that a missing route returns 404. Send POST and DELETE to `/api/execution` and expect 404 with `Cache-Control: no-store`.
+5. Verify the favicon and the public URL in the share metadata. The build uses Vercel's system production hostname when supplied by the platform. Check links to GitHub, documentation, and the MIT license.
+6. Publish the reviewed revision through the project’s normal Git release process. If a regression is found, promote a known-good deployment using the Vercel dashboard.
+
+## Performance budget
+
+Target mobile Lighthouse Performance above 95 and LCP below 2.5 seconds on the landing page. Target initial workspace JavaScript below 220 KiB gzip. Keep preview, download, and language modules lazy and load assets locally.
+
+Measure a local production build with `npm start -- --hostname 127.0.0.1 --port 3101`. Run Lighthouse in headless Chrome with the default simulated mobile configuration and record the version, throttling, device emulation, score, and LCP. Repeat on an idle test machine and keep comparison conditions consistent.
+
+```sh
+npx lighthouse@13.6.0 http://127.0.0.1:3101/ --only-categories=performance --chrome-flags="--headless" --output=json
+```
+
+For the initial JavaScript budget, sum the gzip sizes of unique external script tags in each route’s production HTML. Use gzip level 9 per asset and include compatibility scripts consistently between revisions. This measures the initial HTML references and excludes lazy editor and language chunks, inline data, CSS, and fonts. Browser transfers and real-device memory depend on the browser, cache, and workload.
+
+### Public Alpha measurements
+
+The November 30, 2026 local production measurements used Windows, Node.js 25.5.0, headless Chrome 144, and Lighthouse 13.6.0. Lighthouse used a 412 × 823 mobile viewport at 1.75 device pixel ratio, 150 ms simulated RTT, 1,638.4 Kbps throughput, and 4× CPU slowdown. The alpha values are medians of three runs. The Phase 02 Lighthouse values come from the historical report with the same configuration. JavaScript sizes were recalculated from both production builds with the method above.
+
+| Metric | Phase 02 (`50942e1`) | Public Alpha |
+| --- | ---: | ---: |
+| Landing Lighthouse mobile performance | 99/100 | 99/100 |
+| Landing LCP | 1.53 s | 1.51 s |
+| Initial JavaScript gzip, landing | 173.68 KiB | 177.79 KiB |
+| Initial JavaScript gzip, demo workspace | 191.82 KiB | 206.15 KiB |
+| Initial JavaScript gzip, workspace setup | — | 210.46 KiB |

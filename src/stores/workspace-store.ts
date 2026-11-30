@@ -1,12 +1,16 @@
 import { createStore } from 'zustand/vanilla';
+import { editorDefaults, type EditorSettings } from '@/features/editor/editor-settings';
 import { identifyFile, type FileTypeId } from '@/features/editor/file-types';
 import { demoFiles, initialFile } from '@/features/workspace/demo-files';
-import { deadlineFrom, defaultSessionMinutes, type SessionMinutes } from '@/features/session/session-clock';
+import { deadlineFrom, defaultSessionMinutes, extensionMinutes, maxSessionMinutes, recoveryMs, type SessionMinutes } from '@/features/session/session-clock';
 import { editTree, inSubtree, initialTree, maxFileUnits, maxWorkspaceUnits, workspaceSize, type TreeChange, type WorkspaceTree } from '@/lib/workspace-files';
 
 export type RevealRequest = { path: string; offset: number; length: number };
 
 interface WorkspaceState extends WorkspaceTree {
+  name: string;
+  settings: EditorSettings;
+  updateSettings: (patch: Partial<EditorSettings>) => void;
   fileIds: ReadonlyMap<string, number>;
   languageOverrides: ReadonlyMap<string, FileTypeId>;
   size: number;
@@ -15,6 +19,8 @@ interface WorkspaceState extends WorkspaceTree {
   dirty: ReadonlySet<string>;
   baseline: WorkspaceTree;
   expiredExport: WorkspaceTree | null;
+  recoveryUntil: number | null;
+  recoveryDirty: boolean;
   cursor: { line: number; column: number };
   reveal: RevealRequest | null;
   duration: SessionMinutes;
@@ -30,6 +36,7 @@ interface WorkspaceState extends WorkspaceTree {
   markExported: (snapshot: WorkspaceTree) => void;
   setCursor: (line: number, column: number) => void;
   startSession: (duration: SessionMinutes) => void;
+  extendSession: () => void;
   expireSession: (deadline: number) => void;
   clearSession: () => void;
 }
@@ -48,7 +55,7 @@ function changesSince(tree: WorkspaceTree, baseline: WorkspaceTree) {
 }
 
 export function hasUnexported(state: WorkspaceState) {
-  return state.dirty.size > 0 || state.expiredExport !== null;
+  return state.dirty.size > 0 || state.recoveryDirty;
 }
 
 function emptyWorkspace() {
@@ -59,22 +66,31 @@ function emptyWorkspace() {
   };
 }
 
-export function createWorkspaceStore() {
-  const tree = initialTree(new Map(Object.entries(demoFiles)));
+export type WorkspaceSetup = { name: string; files: Record<string, string>; duration: SessionMinutes };
+const demo: WorkspaceSetup = { name: 'demo-workspace', files: demoFiles, duration: defaultSessionMinutes };
+
+export function createWorkspaceStore(setup: WorkspaceSetup = demo) {
+  const tree = initialTree(new Map(Object.entries(setup.files)));
+  const first = tree.files.has(initialFile) ? initialFile : tree.files.keys().next().value ?? null;
   let nextFileId = 0;
   return createStore<WorkspaceState>((set, get) => ({
     ...tree,
+    name: setup.name,
+    settings: editorDefaults,
+    updateSettings: (patch) => set((state) => ({ settings: { ...state.settings, ...patch } })),
     size: workspaceSize(tree.files),
     fileIds: new Map([...tree.files.keys()].map((path) => [path, nextFileId++])),
     languageOverrides: new Map(),
-    tabs: [initialFile],
-    activePath: initialFile,
+    tabs: first ? [first] : [],
+    activePath: first,
     dirty: new Set(),
     baseline: tree,
     expiredExport: null,
+    recoveryUntil: null,
+    recoveryDirty: false,
     cursor: { line: 1, column: 1 },
     reveal: null,
-    duration: defaultSessionMinutes,
+    duration: setup.duration,
     expiresAt: null,
     openFile: (path, reveal) => set((state) => {
       if (!state.files.has(path)) return state;
@@ -130,7 +146,7 @@ export function createWorkspaceStore() {
       });
     },
     editFile: (path, content) => set((state) => {
-      if (!sessionIsActive(state.expiresAt) || !state.files.has(path) || state.files.get(path) === content) return state;
+      if (!sessionIsActive(state.expiresAt) || !state.files.has(path) || state.files.get(path) === content || content.includes('\0')) return state;
       const size = state.size + content.length - (state.files.get(path)?.length ?? 0);
       if (content.length > maxFileUnits || size > maxWorkspaceUnits) return state;
       const isDirty = content !== state.baseline.files.get(path);
@@ -158,16 +174,31 @@ export function createWorkspaceStore() {
       return { baseline, dirty };
     }),
     markExported: (snapshot) => set((state) => {
-      if (state.expiredExport) return state.expiredExport === snapshot ? { expiredExport: null } : state;
+      if (state.expiredExport) return state.expiredExport === snapshot ? { expiredExport: null, recoveryDirty: false } : state;
       return sessionIsActive(state.expiresAt) ? { baseline: snapshot, dirty: changesSince(state, snapshot) } : state;
     }),
     setCursor: (line, column) => set((state) =>
       state.cursor.line === line && state.cursor.column === column ? state : { cursor: { line, column } },
     ),
-    startSession: (duration) => set({ duration, expiresAt: deadlineFrom(Date.now(), duration) }),
-    expireSession: (deadline) => set((state) => state.expiresAt === deadline && Date.now() >= deadline && !state.expiredExport
-      ? { ...emptyWorkspace(), duration: defaultSessionMinutes, expiredExport: state.dirty.size ? { files: state.files, folders: state.folders } : null } : state),
-    clearSession: () => set({ ...emptyWorkspace(), duration: defaultSessionMinutes, expiresAt: null, expiredExport: null }),
+    startSession: (duration) => set((state) => state.expiresAt === null || sessionIsActive(state.expiresAt)
+      ? { duration, expiresAt: deadlineFrom(Date.now(), duration) } : state),
+    extendSession: () => set((state) => {
+      const now = Date.now();
+      if (state.expiresAt === null || state.expiresAt <= now) return state;
+      return { expiresAt: Math.max(state.expiresAt, Math.min(state.expiresAt + extensionMinutes * 60_000, deadlineFrom(now, maxSessionMinutes))) };
+    }),
+    expireSession: (deadline) => set((state) => {
+      const now = Date.now();
+      if (state.expiresAt !== deadline || now < deadline || state.recoveryUntil !== null) return state;
+      const recoveryUntil = deadline + recoveryMs;
+      const recoverable = now < recoveryUntil && (state.files.size > 0 || state.folders.size > 0);
+      return {
+        ...emptyWorkspace(), recoveryUntil,
+        expiredExport: recoverable ? { files: state.files, folders: state.folders } : null,
+        recoveryDirty: recoverable && state.dirty.size > 0,
+      };
+    }),
+    clearSession: () => set({ ...emptyWorkspace(), name: '', settings: editorDefaults, duration: defaultSessionMinutes, expiresAt: null, expiredExport: null, recoveryUntil: null, recoveryDirty: false }),
   }));
 }
 

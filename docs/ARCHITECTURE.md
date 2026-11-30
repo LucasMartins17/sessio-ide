@@ -2,13 +2,15 @@
 
 ## Routes and rendering
 
-The App Router serves the home page and the workspace shell as static routes. The home page renders a compact preview in HTML and CSS. The workspace has a client boundary for the interactive tools. CodeMirror loads on demand in the workspace, and language extensions load when their file types are opened. Fonts are packaged locally with the application.
+The App Router statically builds the landing page, the demo at `/workspace`, and the setup shell at `/workspace/new`. The home page renders a compact preview in HTML and CSS. Setup creates the chosen tree, name, and duration in the browser. The workspace has a client boundary for the interactive tools. CodeMirror loads on demand, and language extensions load when their file types are opened. Fonts are packaged locally.
 
 ## Workspace state
 
 Each workspace route creates its own Zustand store. The store owns an immutable file map, an explicit folder set, stable file IDs, open tabs, edit-mode overrides, the export baseline, and the session deadline. Relative paths and size limits are validated before an operation replaces the tree atomically. Moves remap tabs and active selection. Deletion prunes file state and history. JSON and ZIP exports capture a snapshot of paths, folders, and contents.
 
-Explorer and editor tabs subscribe to path metadata and change indicators. CodeMirror caches document history, selection, and scroll by file ID so renames preserve edits. Compartments reconfigure the active language, indentation, and comments. A single registry describes detected type, icons, lazy syntax, and preview, validation, or execution capabilities. The status bar subscribes to cursor coordinates and offers temporary language selection. See [file types](FILE-TYPES.md).
+Explorer and editor tabs subscribe to path metadata and change indicators. CodeMirror caches document history, selection, and scroll by file ID so renames preserve edits. Compartments reconfigure language, document behavior, and editor preferences. A single registry describes detected type, icons, lazy syntax, and preview, validation, or execution capabilities. The status bar subscribes to cursor coordinates and offers temporary language selection. See [File Types](FILE-TYPES.md).
+
+Desktop separators resize the two sidebars and bottom panel with pointer or keyboard controls. Focus preserves the panel sizes and collapses the chrome around the editor. Mobile uses a single active view, the native input surface of CodeMirror, and a symbol toolbar that preserves the active editor selection when pressed.
 
 ## Preview and execution
 
@@ -18,9 +20,9 @@ The execution engine resolves a file to a runtime plan, then delegates to an imp
 
 ## Session lifecycle
 
-Opening the workspace starts a 30-minute local countdown. Applying one of the six duration options replaces the deadline. The timer derives its display from that absolute deadline and checks the current time after visibility and focus changes. On expiry, the live workspace, editor cache, output, and operator authorization are cleared. A dirty export snapshot survives until the user downloads or discards it. Ending or expiring a session aborts its outstanding request and asks the server to stop a known sandbox execution. Refresh and document navigation can trigger a browser warning about unexported changes.
+Starting a workspace sets its absolute deadline. The demo defaults to 30 minutes. Applying a duration replaces the deadline and keeps the files. A quick extension adds up to 15 minutes, bounded to eight hours remaining. The lifecycle checks wall-clock time in its scheduled callback and after visibility and focus changes. Code changes and Run also check the deadline at their entry points.
 
-The session clears its application state before returning home. Returning through the browser's back-forward cache starts a fresh workspace.
+Expiry clears the live tree, editor cache, output, and operator authorization. The recovery deadline is always two minutes after expiry. An exportable snapshot survives only within that window. Ending or expiring the session cancels its outstanding request and asks the server to stop a known sandbox execution. Discard and recovery timeout clear application state before returning home. Refresh and document navigation can trigger a browser warning about unexported changes. Returning through the browser's back-forward cache starts a fresh workspace.
 
 ## Future boundaries
 

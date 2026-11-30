@@ -107,7 +107,15 @@ export async function renderPreview(path: string, kind: PreviewKind, files: Work
   }
   const { content, styles, included, bodyAttributes, htmlAttributes } = htmlBody(source, documentPath, files, kind !== 'markdown');
   if (kind === 'markdown') styles.push(markdownStyles);
-  if (kind === 'css' && !included.has(path)) styles.push(text);
+  if (kind === 'css' && !included.has(path)) {
+    let remaining = styleLimit - text.length;
+    const supportingStyles = styles.filter((css) => {
+      if (css.length > remaining) return false;
+      remaining -= css.length;
+      return true;
+    });
+    styles.splice(0, styles.length, ...supportingStyles, text);
+  }
   // Prevent user CSS from breaking out of the raw-text element.
   const style = styles.join('\n').replace(/<\/style/gi, '<\\/style');
   return `<!doctype html><html${htmlAttributes}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${style}</style></head><body${bodyAttributes}>${content}</body></html>`;

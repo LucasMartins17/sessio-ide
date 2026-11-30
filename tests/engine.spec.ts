@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test } from '@playwright/test';
 import { canRunFile, fileTypes, identifyFile } from '../src/features/editor/file-types';
 import { localAccess } from '../src/features/execution/server/local-access';
-import { validExecutionRequest } from '../src/features/execution/server/validate-request';
+import { maxRequestBytes, readExecutionRequest, validExecutionRequest } from '../src/features/execution/server/validate-request';
 import { vercelProvider } from '../src/features/execution/server/vercel-provider';
 import { resolveExecution } from '../src/features/execution/runtimes';
 import { createWorkspaceStore, hasUnexported } from '../src/stores/workspace-store';
@@ -61,6 +61,28 @@ test('production rejects unauthenticated execution before parsing the body', asy
   expect(response.headers()['cache-control']).toBe('no-store');
   const stop = await request.delete('/api/execution', { headers: { 'X-Sessio-Execution': id } });
   expect(stop.status()).toBe(404);
+});
+
+test('rejects oversized streams and cancels an interrupted execution request body', async () => {
+  const requestOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, duplex: 'half' } as const;
+  const oversized = new Request('http://localhost', {
+    ...requestOptions, body: new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(maxRequestBytes + 1)); },
+    }),
+  });
+  await expect(readExecutionRequest(oversized)).rejects.toBeInstanceOf(RangeError);
+
+  const signal = new AbortController();
+  let cancelled = false;
+  const interrupted = new Request('http://localhost', {
+    ...requestOptions, signal: signal.signal, body: new ReadableStream({
+      cancel() { cancelled = true; },
+    }),
+  });
+  const reading = readExecutionRequest(interrupted);
+  signal.abort();
+  await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
+  expect(cancelled).toBe(true);
 });
 
 test('provider transfers only the selected file, captures bounded streams and cleans up', async () => {

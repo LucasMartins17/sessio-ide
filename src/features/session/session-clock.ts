@@ -9,6 +9,9 @@ export const sessionDurations = [
 
 export type SessionMinutes = (typeof sessionDurations)[number]['minutes'];
 export const defaultSessionMinutes: SessionMinutes = 30;
+export const recoveryMs = 2 * 60_000;
+export const extensionMinutes = 15;
+export const maxSessionMinutes: SessionMinutes = 480;
 
 export function deadlineFrom(now: number, minutes: SessionMinutes) {
   return now + minutes * 60_000;

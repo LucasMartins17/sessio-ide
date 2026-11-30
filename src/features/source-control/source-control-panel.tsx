@@ -8,7 +8,7 @@ export function SourceControlPanel() {
         <div className="planned-content">
           <span className="assistant-icon"><GitBranch size={18} /></span>
           <h3>GitHub integration planned</h3>
-          <p>This demo uses the sample branch name <code>main</code>. Repository connections and Git operations are unavailable.</p>
+          <p>Repository connections and Git operations are unavailable in this release.</p>
         </div>
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { ChevronDown, GitBranch } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
 import { fileTypes, identifyFile, type FileTypeId } from '@/features/editor/file-types';
@@ -11,19 +11,19 @@ export function StatusBar({ expired }: { expired: boolean }) {
   const { line, column } = useWorkspace((state) => state.cursor);
   const [languagePath, setLanguagePath] = useState<string>();
   const detected = identifyFile(path ?? '').type;
+  const language = mode ? fileTypes[mode].title : detected.title;
 
   return (
     <footer className="status-bar" aria-label="Workspace status">
-      <div><span className="status-branch"><GitBranch size={14} /> main <small>demo</small></span></div>
+      <div><span className="status-local"><i className={expired ? 'status-dot expired-dot' : 'status-dot'} />{expired ? 'Expired' : 'Local session'}</span></div>
       <div className="status-file-details">
         {path && <>
           <span aria-label={`Line ${line}, Column ${column}`}>Ln {line}, Col {column}</span>
-          <span>UTF-8</span>
-          <button type="button" className="status-language" aria-label="Change editor language" title="Change editor language" onClick={() => setLanguagePath(path)}>
-            {mode ? fileTypes[mode].title : detected.title}
+          <span className="status-encoding">UTF-8</span>
+          <button type="button" className="status-language" title="Change editor language" onClick={() => setLanguagePath(path)}>
+            {language}<span className="sr-only"> · Change editor language</span>
           </button>
         </>}
-        <span className="status-local"><i className={expired ? 'status-dot expired-dot' : 'status-dot'} />{expired ? 'Expired' : 'Local demo'}</span>
       </div>
       {path && path === languagePath && !expired && <Dialog title="Editor language" onClose={() => setLanguagePath(undefined)}>
         <p className="dialog-copy">Choose a language for editing this file. Run and Preview still use its file type.</p>

@@ -14,13 +14,19 @@
 - Isolated HTML, CSS, and Markdown previews, local JSON validation, and structured output.
 - Optional, development-only Vercel Sandbox adapter for JavaScript, Python, and erasable TypeScript.
 
-## Phase 03 · Remote workspace and execution controls
+## Phase 03 · Public Alpha
+
+- Add named local workspace templates, editor preferences, Focus, and panel resizing.
+- Add bounded session recovery, release metadata, production CI, and a standard Vercel release procedure.
+- Keep the Sandbox adapter experimental and the public execution API closed.
+
+## Phase 04 · Session and execution foundations
 
 - Define server-authoritative session and filesystem contracts.
-- Add authenticated access, workspace ownership, and lifecycle enforcement.
-- Validate the adapter in a private Vercel project and establish usage budgets, authorization, rate limits, and quotas.
-- Design multi-file execution and evaluate isolated build toolchains for compiled languages.
-- Validate mobile keyboard behavior on real iOS and Android devices and track production performance budgets.
+- Verify the adapter in an authorized private Vercel project, including timeouts, cancellation, egress, and cleanup.
+- Design authenticated workspace ownership, rate limits, and spending quotas before expanding execution availability.
+- Test the native keyboard and selection behavior on physical iOS and Android devices and keep measuring the performance budget.
+- Design multi-file execution and evaluate isolated toolchains for compiled languages.
 
 ## Later
 

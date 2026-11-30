@@ -12,6 +12,7 @@ export function ExplorerPanel({ onEdit, onSearch, onMcp }: { onEdit: () => void;
   const store = useWorkspaceStore();
   const folders = useWorkspace((state) => state.folders);
   const active = useWorkspace((state) => state.activePath);
+  const workspaceName = useWorkspace((state) => state.name);
   const dirty = useWorkspace((state) => state.dirty);
   const openFile = useWorkspace((state) => state.openFile);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -88,7 +89,7 @@ export function ExplorerPanel({ onEdit, onSearch, onMcp }: { onEdit: () => void;
           <button type="button" className="icon-button" aria-label="Import files" title="Import files" onClick={() => fileInput.current?.click()}><Upload size={16} /></button>
         </div>
       </div>
-      <div className="explorer-root"><FolderOpen size={14} /> demo-workspace</div>
+      <div className="explorer-root"><FolderOpen size={14} /><span title={workspaceName}>{workspaceName}</span></div>
       <input type="file" multiple hidden ref={fileInput} aria-label="Select local files" onChange={async (event) => {
         const files = Array.from(event.target.files ?? []);
         event.target.value = '';
@@ -104,7 +105,7 @@ export function ExplorerPanel({ onEdit, onSearch, onMcp }: { onEdit: () => void;
         }
       }} />
       {importError && <p className="explorer-error" role="alert">{importError}</p>}
-      <div className="side-scroll">{renderTree(tree)}</div>
+      <div className="side-scroll">{tree.length ? renderTree(tree) : <p className="explorer-empty">Create a file or import text files to get started.</p>}</div>
       {context && <FileActions {...context} onClose={() => setContext(undefined)} onChange={(path, openEditor) => {
         if (path) expandTo(path);
         if (openEditor) onEdit();
