@@ -271,6 +271,13 @@
   .status-bar .status-file-details { gap: 7px; }
 }
 
+@media (max-width: 350px) {
+  .workspace-header { gap: 0; }
+  .workspace-header .session-timer { flex: none; width: 44px; justify-content: center; padding: 0; }
+  .session-timer .status-dot, .session-timer:has(.timer-value) > svg { display: none; }
+  .session-timer .timer-value { font-size: .625rem; }
+}
+
 @media (max-width: 820px) and (max-height: 420px) {
   .workspace[data-keyboard] .workspace-header, .workspace[data-keyboard] .editor-breadcrumb { display: none; }
 }

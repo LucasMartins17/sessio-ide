@@ -1,4 +1,5 @@
 import { Writable } from 'node:stream';
+import { getContext } from '@vercel/oidc';
 import type { ExecutionPhase, ExecutionProvider, ExecutionResult, RuntimeDefinition } from '../contracts';
 import { resolveExecution } from '../runtimes';
 import { sandboxOidcContext } from './oidc-context';
@@ -68,11 +69,12 @@ async function dispose(sandbox: SandboxHandle) {
   }
 }
 
-const createSandbox: SandboxFactory = async (name, runtime, signal) => {
-  const auth = sandboxOidcContext(process.env.VERCEL_OIDC_TOKEN);
-  if (!auth || signal.aborted) throw new ProvisionError(true);
+async function sandboxClient(mode: 'local' | 'production') {
+  const auth = mode === 'production'
+    ? sandboxOidcContext(getContext().headers?.['x-vercel-oidc-token'], 'production')
+    : sandboxOidcContext(process.env.VERCEL_OIDC_TOKEN);
+  if (!auth) throw new ProvisionError(true);
   const { Sandbox, APIError } = await import('@vercel/sandbox').catch(() => { throw new ProvisionError(true); });
-  if (signal.aborted) throw new ProvisionError(true);
   const handle = (sandbox: InstanceType<typeof Sandbox>): SandboxHandle => ({
     writeFiles: (files, options) => sandbox.writeFiles(files, options),
     stop: (options) => sandbox.stop(options),
@@ -100,27 +102,53 @@ const createSandbox: SandboxFactory = async (name, runtime, signal) => {
       }
     },
   });
-  try {
-    const sandbox = await Sandbox.create({
-      ...auth,
-      name, image: runtime.image, persistent: false, networkPolicy: 'deny-all',
-      ports: [], resources: { vcpus: 1 }, timeout: sandboxLifetimeMs, signal,
-    });
-    return handle(sandbox);
-  } catch {
-    // The API may have accepted creation before the connection failed.
-    let cleanupConfirmed = false;
+  return {
+    async create(name: string, runtime: RuntimeDefinition, signal: AbortSignal) {
+      return handle(await Sandbox.create({
+        ...auth,
+        name, image: runtime.image, persistent: false, networkPolicy: 'deny-all',
+        ports: [], resources: { vcpus: 1 }, timeout: sandboxLifetimeMs, signal,
+      }));
+    },
+    async remove(name: string) {
+      try {
+        const allocated = await Sandbox.get({ ...auth, name, resume: false, signal: AbortSignal.timeout(cleanupTimeoutMs) });
+        return await dispose(handle(allocated)) ? 'deleted' : 'unknown';
+      } catch (error) {
+        return error instanceof APIError && error.response.status === 404 ? 'missing' : 'unknown';
+      }
+    },
+  };
+}
+
+function sandboxFactory(mode: 'local' | 'production', dispatchUntil = Infinity): SandboxFactory {
+  return async (name, runtime, signal) => {
+    const client = await sandboxClient(mode);
+    if (signal.aborted || Date.now() >= dispatchUntil) throw new ProvisionError(true);
     try {
-      const allocated = await Sandbox.get({ ...auth, name, resume: false, signal: AbortSignal.timeout(cleanupTimeoutMs) });
-      cleanupConfirmed = await dispose(handle(allocated));
-    } catch { /* The sandbox's service-side deadline bounds an unknown allocation. */ }
-    throw new ProvisionError(cleanupConfirmed);
-  }
-};
+      return await client.create(name, runtime, signal);
+    } catch {
+      // A 404 during creation recovery can race a late allocation. Keep its lease.
+      throw new ProvisionError(await client.remove(name) === 'deleted');
+    }
+  };
+}
+
+export function productionVercelProvider(job: string, dispatchUntil: number) {
+  const configured = Number(process.env.SESSIO_REMOTE_COMMAND_TIMEOUT_MS);
+  const commandMs = Number.isInteger(configured) && configured >= 1 && configured <= commandTimeoutMs
+    ? configured : commandTimeoutMs;
+  return vercelProvider(sandboxFactory('production', dispatchUntil), { provisionMs: provisionTimeoutMs, commandMs }, `sessio-${job}`);
+}
+
+export async function reconcileVercelSandbox(job: string) {
+  return (await (await sandboxClient('production')).remove(`sessio-${job}`)) !== 'unknown';
+}
 
 export function vercelProvider(
-  create: SandboxFactory = createSandbox,
+  create: SandboxFactory = sandboxFactory('local'),
   limits = { provisionMs: provisionTimeoutMs, commandMs: commandTimeoutMs },
+  name?: string,
 ): ExecutionProvider {
   return {
     id: 'vercel-sandbox',
@@ -148,7 +176,7 @@ export function vercelProvider(
         report('provisioning');
         creationAttempted = true;
         const transferSignal = AbortSignal.any([signal, allocationDeadline]);
-        sandbox = await create(`sessio-${crypto.randomUUID()}`, plan.runtime, transferSignal);
+        sandbox = await create(name ?? `sessio-${crypto.randomUUID()}`, plan.runtime, transferSignal);
         transferSignal.throwIfAborted();
         await sandbox.writeFiles([{ path: `${cwd}/${plan.entry}`, content: Buffer.from(request.source, 'utf8') }], { signal: transferSignal });
         transferSignal.throwIfAborted();

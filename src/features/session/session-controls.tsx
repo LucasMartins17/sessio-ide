@@ -11,7 +11,7 @@ export function SessionTimer({ onSettings }: { onSettings: () => void }) {
 
   return expiresAt ? <Countdown key={expiresAt} deadline={expiresAt} onSettings={onSettings} /> : (
     <button type="button" className="session-timer" aria-label="Session settings" onClick={onSettings}>
-      <Clock3 size={15} /><span>Local session</span>
+      <Clock3 size={15} /><span className="session-label">Local session</span>
     </button>
   );
 }
@@ -127,7 +127,7 @@ export function ExportButton({ onExport, format = 'json' }: { onExport?: () => v
   );
 }
 
-export function EndSession({ expired, onEnd, onClose }: { expired: boolean; onEnd: () => void; onClose: () => void }) {
+export function EndSession({ expired, onEnd, onClose, remote }: { expired: boolean; onEnd: () => void; onClose: () => void; remote: boolean }) {
   const dirty = useWorkspace(hasUnexported);
   const available = useWorkspace((state) => expired ? state.expiredExport !== null : state.files.size + state.folders.size > 0);
   const recoveryUntil = useWorkspace((state) => state.recoveryUntil);
@@ -137,6 +137,7 @@ export function EndSession({ expired, onEnd, onClose }: { expired: boolean; onEn
       <p className="dialog-copy">
         {expired ? 'Editing has ended. Files are available for up to two minutes after expiry. ' : ''}
         {dirty ? 'You have changes that have not been exported. Export a copy before discarding the workspace.' : 'Closing the session clears the workspace from browser memory.'}
+        {remote && ' Ending the workspace also requests cancellation of its remote execution.'}
       </p>
       {expired && available && recoveryUntil !== null && <RecoveryTimer deadline={recoveryUntil} />}
       {available && <div className="flex flex-wrap gap-2">

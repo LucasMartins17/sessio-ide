@@ -17,7 +17,7 @@ export function denyExecution(status = 404) {
 
 type Job = { id: string | null; controller: AbortController };
 
-function streamRun(run: (onPhase?: (phase: ExecutionPhase) => void) => Promise<ExecutionResult>, job: Job) {
+export function streamRun(run: (onPhase?: (phase: ExecutionPhase) => void) => Promise<ExecutionResult>, abort: AbortController) {
   const encoder = new TextEncoder();
   let disconnected = false;
   const body = new ReadableStream<Uint8Array>({
@@ -36,7 +36,7 @@ function streamRun(run: (onPhase?: (phase: ExecutionPhase) => void) => Promise<E
     },
     cancel() {
       disconnected = true;
-      job.controller.abort();
+      abort.abort();
     },
   });
   return new Response(body, {
@@ -91,7 +91,7 @@ export function createExecutionHandler(
         }
       }
 
-      if (request.headers.get('accept') === executionStreamType) return streamRun(run, job);
+      if (request.headers.get('accept') === executionStreamType) return streamRun(run, job.controller);
       try { return reply(200, await run()); }
       catch { return reply(502, { error: providerFailure }); }
     },

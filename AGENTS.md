@@ -4,7 +4,7 @@ Sessio IDE is an MIT-licensed, lightweight, mobile-first IDE for temporary brows
 
 ## Architecture and style
 
-- Stack: Next.js App Router, React, strict TypeScript, Tailwind and shared CSS, Zustand, CodeMirror 6, and Playwright. The root lockfile defines the installed dependency graph.
+- Stack: Next.js App Router, React, strict TypeScript, Tailwind and shared CSS, Zustand, CodeMirror 6, and Playwright. Optional hosted features use Supabase Auth and PostgreSQL. The root lockfile defines the installed dependency graph.
 - `src/app` owns routes and metadata. `src/features` owns the editor, explorer, preview, execution, session, and workspace. `src/stores` owns per-workspace state. Use the central file type registry for syntax, snippets, icons, and action capabilities. Read [Architecture](docs/ARCHITECTURE.md) before changing those boundaries.
 - Write user-facing copy and documentation in English. Preserve the original Sessio mark and compact IDE chrome. Base colors are background `#101218`, surface `#191D26`, panel `#252A36`, border `#343844`, accent `#A78BFA`, success `#4ADE80`, warning `#FBBF24`, error `#F87171`, text `#F8FAFC`, and secondary text `#94A3B8`.
 - Keep state changes atomic. Reuse shared path validation, dialog, and theme conventions. Preserve undo, cursor, and selection through editor reconfiguration. Support keyboard access, visible focus, touch targets, safe areas, and reduced motion.
@@ -19,9 +19,9 @@ Sessio IDE is an MIT-licensed, lightweight, mobile-first IDE for temporary brows
 ## Session, privacy, and feature boundaries
 
 - **Available** · Setup templates, local file operations, CodeMirror editing, scoped editor preferences, Focus, panel resizing, static previews, JSON validation, and JSON/ZIP export.
-- **Experimental** · Opt-in Vercel Sandbox for standalone JavaScript, Python, and erasable TypeScript on an authorized loopback development server only. Production must reject execution before reading a body. Keep the SDK and OIDC credentials server-side. Keep validation, fixed command plans, caps, deny-all egress, and cleanup. Keep credentials and source out of logs. Require explicit authorization before acquiring credentials or running the live smoke suite. Keep real CLI evidence, SDK Run results, and controlled fixtures distinct. See [Security](SECURITY.md) and [Sandbox Integration](docs/SANDBOX-INTEGRATION.md).
-- **Planned** · Server-managed sessions, GitHub OAuth, hosted execution, a Linux terminal, permitted MCP tools, provider-neutral BYOK, and collaborative AI. Track scope in the [Roadmap](docs/ROADMAP.md).
-- Use absolute session deadlines and recheck on resume. Clear the live editor and cancel associated work at expiry. Hold exportable files in memory for at most two minutes after the deadline while the app can run. Never persist workspace files, output, or credentials in browser storage. Describe disposal as clearing application state.
+- **Experimental** · Optional GitHub sign-in and allowlisted Production Run, behind server and PostgreSQL switches. Authenticate and verify workspace ownership before reading source. Reserve quota and concurrency in PostgreSQL before allocation. Keep the distinct, opt-in loopback Sandbox flow. Keep both SDKs server-side, with fixed commands, bounded output, deny-all egress, and cleanup. Require explicit authorization before acquiring credentials or running live Sandbox checks. Keep CLI evidence, SDK Run results, and controlled fixtures distinct. See [Security](SECURITY.md), [Production Execution](docs/PRODUCTION-EXECUTION.md), and [Sandbox Integration](docs/SANDBOX-INTEGRATION.md).
+- **Planned** · Persistent remote filesystems, GitHub repository workflows, a Linux terminal, permitted MCP tools, provider-neutral BYOK, and collaborative AI. Track scope in the [Roadmap](docs/ROADMAP.md).
+- Use absolute session deadlines and recheck on resume. Clear the live editor and cancel associated work at expiry. Hold exportable files in memory for at most two minutes after the deadline while the app can run. Keep files, output, and provider credentials out of browser storage. Supabase app sessions use HttpOnly cookies. Describe disposal as clearing application state.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { ArrowRight, Clock3 } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { Brand } from '@/components/ui/brand';
+import { AccountButton, AccountDialog } from '@/features/auth/account-controls';
+import { useAccount } from '@/features/auth/use-account';
 import { defaultSessionMinutes, sessionDurations } from '@/features/session/session-clock';
 import type { WorkspaceSetup } from '@/stores/workspace-store';
 import { Workspace } from './workspace';
@@ -22,7 +24,10 @@ export function WorkspaceOnboarding() {
 
   return (
     <main className="workspace-onboarding">
-      <Link href="/" aria-label="Sessio IDE home"><Brand /></Link>
+      <div className="onboarding-header">
+        <Link href="/" aria-label="Sessio IDE home"><Brand /></Link>
+        <OnboardingAccount />
+      </div>
       <div className="onboarding-card">
         <h1>Create a workspace</h1>
         <p className="onboarding-intro">Your files live in this browser tab until the session ends. Export a ZIP to keep your work.</p>
@@ -72,4 +77,13 @@ export function WorkspaceOnboarding() {
       </div>
     </main>
   );
+}
+
+function OnboardingAccount() {
+  const account = useAccount();
+  const [open, setOpen] = useState(false);
+  return <>
+    <AccountButton account={account} onOpen={() => setOpen(true)} />
+    {open && <AccountDialog account={account} onClose={() => setOpen(false)} />}
+  </>;
 }

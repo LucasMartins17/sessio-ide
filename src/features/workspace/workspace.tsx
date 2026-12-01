@@ -6,6 +6,8 @@ import { StatusBar } from '@/components/layout/status-bar';
 import { Brand } from '@/components/ui/brand';
 import { Dialog } from '@/components/ui/dialog';
 import { AssistantPanel } from '@/features/ai/assistant-panel';
+import { AccountButton, AccountDialog } from '@/features/auth/account-controls';
+import { useAccount } from '@/features/auth/use-account';
 import { EditorPane, type EditorMode } from '@/features/editor/editor-pane';
 import { canRunFile, identifyFile } from '@/features/editor/file-types';
 import { OutputPanel } from '@/features/execution/output-panel';
@@ -42,7 +44,7 @@ const mobileNavigation = [
 
 type Sidebar = Exclude<(typeof activities)[number]['id'], 'ai'>;
 type MobileView = (typeof mobileNavigation)[number]['id'];
-type Modal = 'settings' | 'session' | 'end';
+type Modal = 'settings' | 'session' | 'end' | 'account';
 
 export function Workspace({ setup }: { setup?: WorkspaceSetup }) {
   const [store] = useState(() => createWorkspaceStore(setup));
@@ -57,7 +59,7 @@ function WorkspaceLayout({ demo }: { demo: boolean }) {
   const name = useWorkspace((state) => state.name);
   const reducedMotion = useWorkspace((state) => state.settings.reducedMotion);
   const expired = useSessionLifecycle();
-  const execution = useWorkspaceExecution();
+  const account = useAccount();
   useEditorViewport(workspace);
   const [sidebar, setSidebar] = useState<Sidebar>('explorer');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -70,6 +72,7 @@ function WorkspaceLayout({ demo }: { demo: boolean }) {
   const [assistantWidth, setAssistantWidth] = useState(240);
   const [bottomHeight, setBottomHeight] = useState(155);
   const [modal, setModal] = useState<Modal | null>(null);
+  const execution = useWorkspaceExecution(account, () => setModal('account'));
   const [view, setView] = useState<{ path: string; mode: EditorMode }>();
   const activeType = identifyFile(active ?? '').type;
   const mode = view?.path === active && activeType.preview ? view.mode : 'Editor';
@@ -188,6 +191,7 @@ function WorkspaceLayout({ demo }: { demo: boolean }) {
             setFocused(!focused);
           }}><FocusIcon size={18} /></button>
           <button type="button" className="icon-button" aria-label="Workspace settings" title="Workspace settings" onClick={() => setModal('settings')}><Settings size={18} /></button>
+          <AccountButton account={account} onOpen={() => setModal('account')} />
           <button type="button" className="icon-button end-button" aria-label="End local session" title="End local session" onClick={() => setModal('end')}><Square size={15} /></button>
         </div>
       </header>
@@ -245,6 +249,7 @@ function WorkspaceLayout({ demo }: { demo: boolean }) {
 
       {!expired && modal === 'settings' && <WorkspaceSettings onClose={() => setModal(null)} onSession={() => setModal('session')} />}
       {!expired && modal === 'session' && <SessionSettings onClose={() => setModal(null)} />}
+      {!expired && modal === 'account' && <AccountDialog account={account} remoteExpiresAt={execution.remoteExpiresAt} onClose={() => setModal(null)} />}
       {!expired && execution.authorizationPath && <Dialog title="Private sandbox access" onClose={execution.dismissAuthorization}>
         <form onSubmit={(event) => {
           event.preventDefault();
@@ -257,7 +262,8 @@ function WorkspaceLayout({ demo }: { demo: boolean }) {
           <div className="dialog-actions"><button type="submit" className="button button-primary">Authorize and run</button></div>
         </form>
       </Dialog>}
-      {(expired || modal === 'end') && <EndSession key={expired ? 'expired' : 'manual'} expired={expired} onClose={() => setModal(null)} onEnd={endSession} />}
+      {(expired || modal === 'end') && <EndSession key={expired ? 'expired' : 'manual'} expired={expired}
+        remote={Boolean(execution.remoteExpiresAt)} onClose={() => setModal(null)} onEnd={endSession} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # Private Vercel Sandbox integration
 
-Sessio's **Run** flow is experimental. It creates one nonpersistent Sandbox per accepted execution and works only on an explicitly enabled loopback development server. The hosted alpha needs zero Sandbox configuration and returns 404 on the execution route.
+This guide covers **Run** on an explicitly enabled loopback development server. Each run uses one nonpersistent Sandbox. The default hosted app requires zero Sandbox configuration. The separately configured [Production beta](PRODUCTION-EXECUTION.md) uses an authenticated allowlist and shared admission.
 
 ## Evidence and supported files
 
@@ -8,11 +8,13 @@ The developer reported that the official Sandbox CLI successfully ran Python 3.1
 
 | Files | Managed image | Verification |
 | --- | --- | --- |
-| `.py` | `vcr.vercel.com/vercel/sandbox/python:3.14` | Python ran via CLI. Sessio Run pending. |
+| `.py` | `vcr.vercel.com/vercel/sandbox/python:3.14` | Python ran via CLI and was confirmed through Sessio Run on the linked Development project. |
 | `.js`, `.mjs`, `.cjs` | `vcr.vercel.com/vercel/sandbox/node:24` | JavaScript ran via CLI. All three Sessio extensions are in the smoke suite. |
 | `.ts`, `.mts`, `.cts` | Same Node image | Type stripping ran via CLI. All three Sessio extensions are in the smoke suite. |
 
 The managed tags can receive updates. Record the image and observed runtime version during live verification. Node removes erasable types. Enums, parameter properties, TSX, compilation and full type checking are outside the execution plan. Each upload contains one file. Standard-library imports can work within that file. Workspace imports and package installation are unavailable. [Managed images](https://vercel.com/docs/sandbox/concepts/images) · [Node.js TypeScript modules](https://nodejs.org/docs/latest-v24.x/api/typescript.html)
+
+The developer linked the local app to the `sessio-ide` Vercel project via Development OIDC and confirmed Python 3.14 in the actual Run UI. The program printed `Hello from Sessio IDE!` followed by 0 through 4. Output showed Vercel Sandbox, **Execution succeeded**, exit code 0, a 1,450 ms elapsed time and 28 ms command duration. This was a manual Python check. The JavaScript and TypeScript UI runs and the full live smoke suite remain pending.
 
 ## Set up on a private machine
 

@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased · Phase 03.1
+## Unreleased · Phase 04
+
+- Add optional GitHub sign-in with Supabase Auth, preserving the editor and its in-memory files in the original tab.
+- Prepare Production Run for allowlisted accounts. Add PostgreSQL workspace ownership, revocation, quota reservations, concurrency, idempotency, and cleanup. The hosted beta defaults to disabled.
+- Show account status, remaining daily executions, and remote session expiry in the workspace. Keep the credential-free guest editor and the separate loopback Run.
+- Resolve the Sandbox SDK's transitive Zod advisory with a scoped lockfile override.
+
+## Phase 03.1 · Private Run
 
 - Report server-driven provisioning, execution, and cleanup phases for private Run, plus provider-reported command duration when available.
 - Limit SDK authentication to the explicit local OIDC token. Support cancellation during body ingestion and provisioning and wait for Stop acknowledgement on manual workspace closure.

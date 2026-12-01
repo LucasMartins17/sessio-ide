@@ -15,7 +15,9 @@ Choose **Open Workspace**, give your workspace a name, pick a starter, and selec
 | Native touch keyboard, contextual symbols, Focus, and desktop panel resizing | Available |
 | Isolated HTML, CSS, and Markdown previews and local JSON validation | Available |
 | Authorized Vercel Sandbox for standalone JavaScript, Python, and erasable TypeScript on a loopback development server | Experimental |
-| Remote sessions, public execution, interactive terminal, GitHub repository workflows, MCP, and AI | Planned |
+| GitHub sign-in and allowlisted hosted Run for those files | Private beta, requires external configuration |
+| Anonymous hosted execution | Unavailable |
+| Persistent remote filesystems, interactive terminal, GitHub repository workflows, MCP, and AI | Planned |
 
 Workspaces and preferences live in tab memory. Expiry closes the editor and clears output. The workspace is available for export for up to two minutes after the deadline, then the app clears it and returns home. Export anything you want to keep before reloading, closing, or discarding the session. Exported files remain on the device.
 
@@ -47,7 +49,8 @@ Build the app and install Chromium with `npx playwright install chromium` before
 
 ## Documentation
 
-- [Deployment](docs/DEPLOYMENT.md) covers the default, zero-environment-variable Vercel setup and performance measurement.
+- [Deployment](docs/DEPLOYMENT.md) covers the zero-configuration guest build and performance measurement.
+- [Authentication](docs/AUTHENTICATION.md), [Database](docs/DATABASE.md), and [Production Execution](docs/PRODUCTION-EXECUTION.md) cover the optional GitHub sign-in and private beta.
 - [Architecture](docs/ARCHITECTURE.md) describes the app boundaries and session lifecycle.
 - [File Types](docs/FILE-TYPES.md) lists highlighting and contextual actions.
 - [Execution Engine](docs/EXECUTION-ENGINE.md) documents private setup and the live verification procedure.

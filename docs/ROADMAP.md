@@ -26,17 +26,14 @@
 - Harden OIDC scope, cancellation, and cleanup. Keep the SDK on the server.
 - Run the opt-in smoke suite against the authorized Development project when available. The CLI results describe a separate verification. [Sandbox Integration](SANDBOX-INTEGRATION.md)
 
-## Phase 04 · Session and execution foundations
+## Phase 04 · Authentication and private hosted execution
 
-### Authorization and admission
+- Implement server-side GitHub OAuth through Supabase Auth and preserve the credential-free Guest workspace. [Authentication](AUTHENTICATION.md)
+- Use PostgreSQL ownership, fixed deadlines, revocation, rate limits, budgets, concurrency, and idempotency. Keep source in the request, and record metadata in the durable lease and quota ledger. [Database](DATABASE.md)
+- Reuse the streamed Sandbox engine with Production OIDC, strictly scoped runtime plans, and daily reconciliation. The hosted beta defaults to disabled. [Production Execution](PRODUCTION-EXECUTION.md)
+- Provision the dedicated Supabase project after a free slot becomes available. Validate hosted OAuth, owner and guest access, quotas, Stop, cleanup, and real Python, JavaScript and TypeScript through the deployed Run UI before releasing the beta.
 
-1. Authenticate a user server-side and store authoritative workspace ownership, session deadlines, and revocation state. Check ownership and the current session on all job creation, status, and cancellation requests. Keep provider credentials in a worker-side scope.
-2. Use durable shared admission. In one transaction, reserve per-user quota and a global concurrency slot, create an idempotent job, and hand it to a bounded worker queue. Use distributed rate limits by user and network signal with conservative defaults. Fail closed when admission storage is unavailable.
-3. Reserve estimated usage before allocation and reconcile provider usage on completion. Apply per-user and project-wide daily ceilings, an emergency stop, and an explicit policy for aborted or lost jobs. Durable job records should store operational metadata with short retention and exclude source, credentials, and routine output from logs.
-4. Put each allocation behind a lease and hard runtime deadline. Revocation, cancellation, and expiration must stop new work and trigger cleanup. A reconciler should stop orphaned resources and release slots only after cleanup or a confirmed provider deadline.
-5. Apply per-job inputs, output caps, resource limits, default denied egress, and an allowlist. Combine abuse signals, operator controls, and budget alerts. Exercise distributed concurrency, identity isolation, retries, revocation, and failure recovery before exposing any public execution.
-
-An in-process Vercel Function counter cannot enforce a global quota across instances. Evaluate managed PostgreSQL, including Supabase, for transactional admission, durable job state, and row-level access. An optional distributed limiter can absorb bursts while the database remains authoritative for reservations and quotas. Compare failure behavior, operations, and cost before selecting a service. [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+Before expanding access beyond the private beta, measure provider usage under load and evaluate abuse controls and operational capacity.
 
 ### Future toolchains
 
@@ -46,6 +43,6 @@ Also test native keyboard behavior and selection on physical iOS and Android dev
 
 ## Later
 
-- Add scoped GitHub authentication and repository workflows.
+- Add scoped GitHub repository workflows.
 - Add an MCP registry with per-session tool permissions.
 - Add provider-neutral AI adapters, then evaluate multi-agent orchestration with explicit workspace access rules.
