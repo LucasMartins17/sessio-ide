@@ -10,6 +10,7 @@ const provisionTimeoutMs = 18_000;
 const commandTimeoutMs = 10_000;
 const cleanupTimeoutMs = 4_000;
 const maxOutputBytes = 16 * 1024;
+const maxCommandLogBytes = 128 * 1024;
 const cwd = '/tmp';
 
 type CommandInput = {
@@ -69,6 +70,19 @@ async function dispose(sandbox: SandboxHandle) {
   }
 }
 
+export async function collectCommandLogs(
+  entries: AsyncIterable<{ stream: 'stdout' | 'stderr'; data: string }>,
+  stdout: Writable,
+  stderr: Writable,
+) {
+  let received = 0;
+  for await (const { stream, data } of entries) {
+    received += Buffer.byteLength(data);
+    (stream === 'stdout' ? stdout : stderr).write(data.slice(0, maxOutputBytes + 1));
+    if (received >= maxCommandLogBytes) return;
+  }
+}
+
 async function sandboxClient(mode: 'local' | 'production') {
   const auth = mode === 'production'
     ? sandboxOidcContext(getContext().headers?.['x-vercel-oidc-token'], 'production')
@@ -88,11 +102,8 @@ async function sandboxClient(mode: 'local' | 'production') {
       const command = await sandbox.runCommand({ ...params, sudo: false, detached: true });
       const logs = new AbortController();
       const logSignal = AbortSignal.any([params.signal, logs.signal]);
-      const reading = (async () => {
-        for await (const log of command.logs({ signal: logSignal })) {
-          (log.stream === 'stdout' ? stdout : stderr).write(log.data);
-        }
-      })();
+      const reading = collectCommandLogs(command.logs({ signal: logSignal }), stdout, stderr)
+        .finally(() => logs.abort());
       try {
         const [result] = await Promise.all([command.wait({ signal: params.signal }), reading]);
         return result;

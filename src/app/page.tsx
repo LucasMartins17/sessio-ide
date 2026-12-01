@@ -66,7 +66,11 @@ export default function HomePage() {
         </section>
         <p className="home-roadmap"><strong>Planned</strong> Public sandbox execution, GitHub workflows, MCP, and AI provider integrations. <a href={`${repository}/blob/main/docs/ROADMAP.md`}>View roadmap</a></p>
       </main>
-      <footer className="home-footer home-width"><span>Sessio IDE</span><a href={`${repository}/blob/main/LICENSE`}>Open source · MIT License</a></footer>
+      <footer className="home-footer home-width">
+        <span>Sessio IDE</span>
+        <a href={`${repository}/blob/main/docs/PRIVACY.md`}>Privacy</a>
+        <a href={`${repository}/blob/main/LICENSE`}>Open source · MIT License</a>
+      </footer>
     </div>
   );
 }

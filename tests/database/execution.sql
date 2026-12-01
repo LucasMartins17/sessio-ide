@@ -103,11 +103,21 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', 'a0000000-0000-4000-8000-000000000001', true);
 do $$
 begin
+  assert (select count(*) from pg_tables where schemaname = 'sessio' and rowsecurity) = 6;
+  assert not has_schema_privilege('anon', 'sessio', 'usage');
+  assert not has_schema_privilege('service_role', 'sessio', 'usage');
+  assert (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname like 'sessio\_%' and p.prosecdef
+      and p.proconfig @> array['search_path=pg_catalog']
+      and not has_function_privilege('anon', p.oid, 'execute')
+      and not has_function_privilege('authenticated', p.oid, 'execute')
+      and has_function_privilege('service_role', p.oid, 'execute')) = 12;
   assert (select count(id) from sessio.workspaces) = 2;
   assert (select count(request_id) from sessio.executions) = 1;
   assert (select count(*) from sessio.profiles) = 1;
   assert not has_table_privilege(current_user, 'sessio.allowlist', 'select');
   assert not has_table_privilege(current_user, 'sessio.execution_policy', 'update');
+  assert not has_column_privilege(current_user, 'sessio.workspaces', 'auth_session_id', 'select');
   assert not has_function_privilege(current_user, 'public.sessio_open_workspace(uuid, uuid, uuid, integer)', 'execute');
   assert not has_function_privilege('anon', 'public.sessio_reconcile_executions()', 'execute');
   assert has_function_privilege('service_role', 'public.sessio_reserve_execution(uuid, uuid, uuid, uuid, text)', 'execute');

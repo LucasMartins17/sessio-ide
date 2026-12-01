@@ -46,10 +46,12 @@ export function AccountDialog({ account, onClose, remoteExpiresAt }: {
           {new Date(remoteExpiresAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
         </time>.</>}
       </p>
+      {status.remote === 'ready' && <p className="dialog-copy">Run sends the selected file to Sessio’s server for execution in Vercel Sandbox.</p>}
       <div className="dialog-actions"><button type="button" className="button" disabled={signingOut} onClick={() => void signOut()}>
         {signingOut ? 'Signing out…' : 'Sign out'}
       </button></div>
     </>}
+    <p className="dialog-copy"><a href="https://github.com/LucasMartins17/sessio-ide/blob/main/docs/PRIVACY.md" target="_blank" rel="noreferrer">Privacy notice</a></p>
     {message && <p className="form-error" role="alert">{message}</p>}
   </Dialog>;
 }

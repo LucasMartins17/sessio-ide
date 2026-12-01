@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test } from '@playwright/test';
 import { canRunFile, fileTypes, identifyFile } from '../src/features/editor/file-types';
@@ -7,7 +8,7 @@ import { createExecutionHandler } from '../src/features/execution/server/executi
 import { localAccess } from '../src/features/execution/server/local-access';
 import { sandboxOidcContext } from '../src/features/execution/server/oidc-context';
 import { maxRequestBytes, readExecutionRequest, validExecutionRequest } from '../src/features/execution/server/validate-request';
-import { vercelProvider } from '../src/features/execution/server/vercel-provider';
+import { collectCommandLogs, vercelProvider } from '../src/features/execution/server/vercel-provider';
 import { resolveExecution } from '../src/features/execution/runtimes';
 import { createWorkspaceStore, hasUnexported } from '../src/stores/workspace-store';
 
@@ -20,6 +21,27 @@ const runHeaders = {
   'X-Sessio-Execution': id, 'Content-Type': 'application/json',
 };
 const input = { id, path: 'sample.js', source: 'console.log("fixture")' };
+
+test('stops consuming Sandbox logs after the per-command budget', async () => {
+  let read = 0;
+  let closed = false;
+  const output: string[] = [];
+  async function* logs() {
+    try {
+      for (let index = 0; index < 20; index++) {
+        read++;
+        yield { stream: 'stdout' as const, data: 'x'.repeat(64 * 1024) };
+      }
+    } finally {
+      closed = true;
+    }
+  }
+  const stdout = new Writable({ write(chunk, _encoding, done) { output.push(chunk.toString()); done(); } });
+  await collectCommandLogs(logs(), stdout, stdout);
+  expect(read).toBe(2);
+  expect(closed).toBe(true);
+  expect(output.map((chunk) => chunk.length)).toEqual([16 * 1024 + 1, 16 * 1024 + 1]);
+});
 
 test('recognizes every extension, special name, and unknown files', () => {
   for (const type of Object.values(fileTypes)) {

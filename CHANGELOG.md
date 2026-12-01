@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased · Phase 04
+## Unreleased · Phase 04.1
+
+- Clear private Run output and its remote deadline from the workspace when the account session is lost or changes.
+- Bound log consumption from the Sandbox SDK and add a baseline Content Security Policy to public responses.
+- Pin CI Actions to reviewed upstream commits and publish third-party font and icon notices.
+- Document the privacy model, production verification status, provider accounting, and migration history reconciliation.
+- Record owner-verified production runs for Python 3.14, JavaScript, and TypeScript via type stripping, plus manual HTML and CSS previews.
+- Record the production Supabase snapshot of four execution records, four confirmed cleanups, zero pending executions, and one authorized account. Document both hosted migration IDs alongside the local files.
+- Verify the release changes with local Playwright suites and PostgreSQL admission and privilege tests. [Verification evidence](docs/PRODUCTION-EXECUTION.md#published-verification)
+
+## Phase 04 · Private hosted execution
 
 - Add optional GitHub sign-in with Supabase Auth, preserving the editor and its in-memory files in the original tab.
 - Prepare Production Run for allowlisted accounts. Add PostgreSQL workspace ownership, revocation, quota reservations, concurrency, idempotency, and cleanup. The hosted beta defaults to disabled.

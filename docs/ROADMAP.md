@@ -31,7 +31,13 @@
 - Implement server-side GitHub OAuth through Supabase Auth and preserve the credential-free Guest workspace. [Authentication](AUTHENTICATION.md)
 - Use PostgreSQL ownership, fixed deadlines, revocation, rate limits, budgets, concurrency, and idempotency. Keep source in the request, and record metadata in the durable lease and quota ledger. [Database](DATABASE.md)
 - Reuse the streamed Sandbox engine with Production OIDC, strictly scoped runtime plans, and daily reconciliation. The hosted beta defaults to disabled. [Production Execution](PRODUCTION-EXECUTION.md)
-- Provision the dedicated Supabase project after a free slot becomes available. Validate hosted OAuth, owner and guest access, quotas, Stop, cleanup, and real Python, JavaScript and TypeScript through the deployed Run UI before releasing the beta.
+- Set up the dedicated Supabase project and validate GitHub sign-in and a Python run on the deployed workspace. [Production verification](PRODUCTION-EXECUTION.md#published-verification)
+
+## Phase 04.1 · Public release audit
+
+- Record the owner's successful manual runs of Python 3.14, JavaScript, and TypeScript via native type stripping, along with HTML and CSS previews in the published app.
+- Record the production Supabase snapshot of four execution records, four confirmed cleanups, no pending executions, and one authorized account. Document the two hosted migration versions. [Database](DATABASE.md#reconcile-an-existing-remote-ledger)
+- Verify browser behavior and execution controls with local Playwright fixtures and PostgreSQL tests. [Verification evidence](PRODUCTION-EXECUTION.md#published-verification)
 
 Before expanding access beyond the private beta, measure provider usage under load and evaluate abuse controls and operational capacity.
 

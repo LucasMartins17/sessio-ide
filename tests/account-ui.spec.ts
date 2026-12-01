@@ -52,6 +52,39 @@ test('controlled GitHub sign-in and sign-out keep an edited workspace open', asy
   await completed.close();
 });
 
+test('discards remote output when the account signs out, including after signing back in', async ({ page }) => {
+  let state: AccountStatus = account;
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: state }));
+  await page.route('**/api/auth/logout', (route) => {
+    state = { state: 'guest', remote: 'disabled' };
+    return route.fulfill({ json: { state: 'guest', revoked: true } });
+  });
+  await page.route('**/api/execution/workspace', (route) => route.fulfill({
+    status: 201, json: { expiresAt: new Date(Date.now() + 60_000).toISOString() },
+  }));
+  await page.route('**/api/execution', (route) => {
+    const { id, path } = route.request().postDataJSON();
+    return route.fulfill({ contentType: 'application/x-ndjson', body: JSON.stringify({ type: 'result', result: {
+      id, path, language: 'javascript', runtime: 'node', status: 'succeeded', exitCode: 0,
+      durationMs: 125, commandDurationMs: 17, stdout: 'prior account output', stderr: '',
+      outputTruncated: false, cleanupConfirmed: true,
+    } }) + '\n' });
+  });
+  await page.goto('/workspace');
+  await expect(page.getByRole('button', { name: 'Workspace account' })).toHaveAttribute('data-remote', 'ready');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const output = page.getByText('prior account output', { exact: true });
+  await expect(output).toBeVisible();
+  await page.getByRole('button', { name: 'Workspace account' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
+  state = account;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText('Fixture owner', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(output).toHaveCount(0);
+});
+
 test.describe('controlled remote touch run', () => {
   test.use({ viewport: { width: 320, height: 740 }, hasTouch: true });
 

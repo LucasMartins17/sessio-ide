@@ -23,7 +23,7 @@ The daily Vercel Cron Job targets `/api/execution/reconcile` at 04:17 UTC. Hobby
 
 ## Controlled rollout
 
-1. Apply the migrations to the dedicated Supabase project and verify RLS and function grants. Leave the environment flag and the database switch off. Deploy the reviewed revision through the normal release process and verify guest editing, previews, and exports on the canonical domain.
+1. For a fresh dedicated Supabase project, apply the migrations and verify RLS and function grants. For the existing production project, check the [recorded migration versions](DATABASE.md#reconcile-an-existing-remote-ledger) before planning any schema update. Leave the environment flag and the database switch off for a new rollout. Deploy the reviewed revision through the normal release process and verify guest editing, previews, and exports on the canonical domain.
 2. Complete real GitHub sign-in and sign-out on the deployed workspace. Sign in again with the owner's account and approve its verified Supabase UUID in [the allowlist](DATABASE.md). Confirm the other GitHub account used for testing has no entry.
 3. Set `SESSIO_REMOTE_EXECUTION_ENABLED=1` in Vercel Production and redeploy. Keep the database switch off while checking Auth and configuration. When ready for a bounded smoke test, set the singleton switch from SQL Editor.
 
@@ -52,6 +52,20 @@ The daily Vercel Cron Job targets `/api/execution/reconcile` at 04:17 UTC. Hobby
 | Output retention in the app | Up to 16 KiB each for stdout and stderr, held in memory |
 | UTC monthly nominal budget and headroom | 18,000 reserved sandbox-seconds with 20% withheld, leaving 14,400 seconds, or up to 320 reservations |
 
-The server reserves the full provider lifetime per job, including failures and cancellations. At full use this is at most four vCPU-hours and approximately 10.7 GB-hours of provisioned memory at the provider's one-minute minimum per Sandbox, assuming one Sandbox per reservation. Vercel currently documents 5 Sandbox active CPU-hours, 420 GB-hours of Sandbox memory, 5,000 creations each month, a 10-Sandbox concurrency quota, and an initial 20 vCPU creations per minute on Hobby. The estimate excludes Function costs and other traffic or Sandbox use by the team. Compare actual usage and the provider's accounting period before changing limits. The app budget is an internal control and provider billing remains independent. [Vercel Sandbox pricing and quotas](https://vercel.com/docs/sandbox/pricing)
+The server reserves the full 45-second lifetime per job, including failures and cancellations. With one creation per reservation, 320 reservations model up to four vCPU-hours at constant utilization. Vercel applies a one-minute minimum to provisioned memory, yielding an estimated 10.67 GB-hours at 2 GB per creation. Vercel documents Active CPU as a separate meter. A successful named allocation, command time, provider API retries and billing metrics track different events, so use the Usage dashboard for actual consumption. Hobby includes 5 Sandbox active CPU-hours, 420 GB-hours of Sandbox memory, 5,000 creations, and 20 GB of Sandbox data transfer. Its concurrency limit is 10, and the initial creation rate is 20 vCPUs/minute. [Vercel Sandbox pricing and quotas](https://vercel.com/docs/sandbox/pricing)
+
+For a public announcement during the private beta, an operator can choose a lower nominal monthly budget of 9,000 seconds with 20% headroom, or 160 reservations. This models up to two vCPU-hours and about 5.33 GB-hours at the one-minute minimum, excluding other usage. Review the Vercel team’s usage window, project usage and account plan first. Sessio counts UTC calendar months. Functions and public traffic consume their own quotas, including denied API requests. Free-tier overages can interrupt service. Vercel does not retry a failed cron invocation, so check the daily job and investigate failures. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Cron behavior](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)
+
+## Published verification
+
+| Evidence | Phase 04.1 result |
+| --- | --- |
+| Manual checks by the project owner on the published IDE | GitHub sign-in, Python 3.14 Run, JavaScript Run, TypeScript Run via Node.js native type stripping, and HTML and CSS previews passed. The recorded Python run returned exit code 0 and expected stdout, with 969 ms application time and 40 ms command time. The owner also reported success on additional manual checks without case-level detail. |
+| Direct read-only check of production Supabase | The database contained four execution records, all four with cleanup confirmed, zero pending executions, and one enabled allowlist entry. These counts describe the database at the time of review. The hosted migration versions are recorded in [Database](DATABASE.md#reconcile-an-existing-remote-ledger). |
+| Local automated checks | Lint, type checking, and the build passed on Node.js 24. Playwright passed 56 tests on Chromium and 13 compatibility tests each on Firefox and WebKit, using controlled fixtures for hosted Run. Disposable PostgreSQL 18.1 checks covered role privileges, workspace ownership, admission limits and concurrent reservations. |
+
+The ledger records cleanup status for individual executions. Verify the scheduled reconciler separately in the Vercel dashboard. See [Sandbox Integration](SANDBOX-INTEGRATION.md) for the loopback checks.
+
+## Workspace lifecycle
 
 The local editor can restart or extend its own countdown. The fixed remote deadline remains independent, and a new workspace is required after remote expiry. Explicit end requests closure and interrupts the browser stream. Server authorization polling handles database revocation across instances. A hard Sandbox lifetime bounds remote work if a Function or network disappears. PostgreSQL and the reconciliation job preserve lease, budget, and cleanup state across invocations. [Database](DATABASE.md)

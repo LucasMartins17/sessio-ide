@@ -79,6 +79,13 @@ export function useWorkspaceExecution(account: WorkspaceAccount, onAccountRequir
 
   const owner = account.status?.user?.id;
   const signedOut = account.status?.state === 'guest';
+  if (signedOut || owner) {
+    if (outputOwner && outputOwner !== owner) {
+      setEntry(null);
+      setOutputOwner(undefined);
+    }
+    if (remoteExpiry && remoteExpiry.owner !== owner) setRemoteExpiry(undefined);
+  }
   useEffect(() => {
     const workspace = remote.current;
     if (!workspace || (!signedOut && (!owner || owner === workspace.owner))) return;

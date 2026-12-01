@@ -221,7 +221,8 @@ test.describe('mobile alpha', () => {
 });
 
 test('publishes metadata and an actionable 404 without exposing execution @cross-browser', async ({ page, request }) => {
-  await page.goto('/');
+  const home = await page.goto('/');
+  expect(home?.headers()['content-security-policy']).toBe("base-uri 'none'; object-src 'none'; frame-ancestors 'none'");
   await expect(page.getByText('Public Alpha', { exact: false })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View on GitHub' })).toHaveAttribute('href', 'https://github.com/LucasMartins17/sessio-ide');
   const imagePath = await page.locator('meta[property="og:image"]').getAttribute('content');
